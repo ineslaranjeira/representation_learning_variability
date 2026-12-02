@@ -55,6 +55,10 @@ def _dm_path(mouse, eid):
     for d in (DM_TRAINING, DM_STAGES):
         if (d / f'design_matrix_{eid}_{mouse}').exists():
             return d
+    # streamed sessions (representation_learning/learning_cohort/wheel_stream.py) keep only the trials file
+    for d in (DM_TRAINING, DM_STAGES):
+        if (d / f'trials_{eid}_{mouse}').exists():
+            return d
     return None
 
 
@@ -95,7 +99,8 @@ def load_stage_session(mouse, eid):
     ok = (idx >= 0) & (idx < len(edges) - 1)
     v60 = np.bincount(idx[ok], v[ok], minlength=len(edges) - 1) / np.maximum(np.bincount(idx[ok], minlength=len(edges) - 1), 1)
     t60 = edges[:-1] + 0.5 / FS_OUT
-    iv = np.load(MOVES / f'intervals_{eid}_{mouse}.npy')
+    f = MOVES / f'intervals_{eid}_{mouse}.npy'          # Alyx wheelMoves; absent for streamed sessions (fixed
+    iv = np.load(f) if f.exists() else None             # thresholds are recomputed from the 200 Hz position instead)
     return t60, v60, iv, tr
 
 

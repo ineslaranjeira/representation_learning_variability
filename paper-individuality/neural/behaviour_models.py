@@ -60,8 +60,8 @@ SEED = 0
 TRIAL_META = max((PAPER / 'data').glob('session_trial_meta_*'), key=lambda f: pd.to_datetime(f.name[-10:], dayfirst=True))
 TRIAL_MODES = PAPER / '3_trial_modes' / 'trial_modes_8_k_10_bin_syllables_02-10-2026' / 'trials.pqt'
 # learning_individuality/wheel/learning_speed.parquet no longer exists; the paper's learning speed is training_days in
-# learning_prediction/training_time_05-05-2026 (as loaded in learning_individuality/syllable_correlations.ipynb)
-LEARNING_SPEED = PAPER.parent / 'learning_prediction' / 'training_time_05-05-2026'
+# paper-individuality/learning_prediction/training_time_05-05-2026 (as loaded in learning_individuality/syllable_correlations.ipynb)
+LEARNING_SPEED = PAPER / 'learning_prediction' / 'training_time_05-05-2026'
 
 
 def _numpy2_pickles():

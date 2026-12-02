@@ -59,13 +59,13 @@ VIGORS = ('low', 'mid', 'high')
 #   sided_both2  one-sided clusters kept as they are, the balanced ('both': mostly corrective / jittery)
 #                clusters merged into 'both low' and 'both high' (mid + high) -> k = 17. Merging only the
 #                balanced clusters keeps 90 % of the 20-cluster information (NMI) and gives the highest
-#                mouse ICC of occupancy (0.70 vs 0.64 for all 20; wheel_movements/7_wheel_state_definition, Part A)
+#                mouse ICC of occupancy (0.70 vs 0.64 for all 20; representation_learning/wheel_prototyping/7_wheel_state_definition, Part A)
 #   small_side_vigor  every low-vigor cluster (tiny, mostly post-feedback twitches that co-occur with a still
 #                paw, whatever their side) merged into one 'small' state; mid / high kept by side -> k = 8
 GROUPINGS = ('side_vigor', 'sided_both2', 'small_side_vigor')
 # colours: the paper's state-palette rule with the wheel's own hue pair (teal = reports left,
 # orange = reports right; not the paw's violet / amber, no blue / red = LD1). Chroma scaled down: at
-# full chroma the pale teal turns neon. See representation_learning/wheel_movements/6_segmentation_snippets.
+# full chroma the pale teal turns neon. See representation_learning/wheel_prototyping/6_segmentation_snippets.
 WHEEL_HUES = (195, 45)
 CHROMA_SCALE = 0.55
 HATCH = {'smooth': '', 'corrective': '..', 'jittery': '////'}

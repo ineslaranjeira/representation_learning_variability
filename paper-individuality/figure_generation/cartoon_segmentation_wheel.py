@@ -15,7 +15,7 @@ now including 3.4's wheel MOVEMENT segmentation:
 
 `draw(fig, spec)` is what 1_segmentation/fig_segmentation_wheel.ipynb calls for panel b; `draw(fig, spec, variant='6')`
 draws the alternative wheel row of fig_segmentation_wheel6.ipynb: ONE Gaussian mixture on all movements (no direction
-split, no merging; K = 6, representation_learning/wheel_movements/nosplit_states.py), states coloured by vigor only
+split, no merging; K = 6, representation_learning/wheel_prototyping/nosplit_states.py), states coloured by vigor only
 (one hue: they carry no direction). Run as a script it
 writes figure_generation/figures/cartoon_segmentation_wheel.{svg,pdf,png}. cartoon_segmentation.py is untouched.
 """

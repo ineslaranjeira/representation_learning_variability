@@ -59,7 +59,7 @@ for p in [PI, PI / 'neural', PI / 'learning_individuality', PI / 'lab']:
 LDA_FILE = PI / 'clustering' / 'data_files' / 'mouse_LDA_5_bins_raw_shrink0.5_wmouse_360_02-10-2026'
 TRIAL_META_FILES = [PI / 'data' / 'session_trial_meta_19-08-2026',      # fig_ld1's file (analysis machine)
                     PI / 'data' / 'session_trial_meta_10-07-2026']      # fallback: 233 of the 260 sessions
-TRAINING_FILE = REPO / 'learning_prediction' / 'training_time_05-05-2026'
+TRAINING_FILE = REPO / 'paper-individuality' / 'learning_prediction' / 'training_time_05-05-2026'
 SYLLABLE_FILES = [PI / 'data' / '8_k_10_bin_syllables_02-10-2026',                  # fig_ld1's path
                   PI / 'clustering' / 'data_files' / '8_k_10_bin_syllables_02-10-2026']
 STATES_FILE = PI / 'GLM-HMM' / 'merged_behavioral_and_states.pqt'

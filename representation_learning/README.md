@@ -121,3 +121,34 @@ session 13 (7/19 each). ZFM-08551 and the 2018 Dat-Cre mice have no photometry.
    each session relative to onset.
 3. Test 1 (same movement, two contexts) on VTA mice, before and after onset.
 4. Simulate what M0/M1/M2 predict for the three DA read-outs with the toy agents, before fitting.
+
+## Index: which question lives where
+
+Folders in this directory, then analyses elsewhere in the repo that answer neighbouring questions (so they are not
+redone here).
+
+| folder / file | question | notebooks |
+|---|---|---|
+| top level `0_`–`4_` | toy agents; epoch structure, choice strategy and stimulus-onset predictors during training | `0_toy_known_states` … `4_onset_predictors` |
+| `dataset_overview.ipynb` | which mice / training sessions / labs exist (102 mice, 1923 sessions) | — |
+| `dopamine/` | DA photometry during training | `0_data_availability`, `1_learning_progress` |
+| `wheel_prototyping/` | (frozen) exploration of wheel-movement segmentations: primitives, proficient shapes, state definitions, learning-curve prototypes on 8–16 mice | `1_`–`12_` |
+| `wheel_segmentation/` | final wheel-movement segmentation over learning (102 mice, all training sessions): interval thresholds, K selection, state variants, movement types / speed / rate vs learning and learning speed | `0_alyx_interval_thresholds`, `k_selection.py`, `1_state_variants_learning`, `2_learning_trajectories` |
+| `tensor/` | tensor decomposition of movement states over learning: sessions × perceivable contexts (stimulus on/off × time since feedback × outcome) × states; learning trajectories in component space | `1_tensor_B_coarse`, `2_tensor_B_scaled`, `3_tensor_B_fine` (`tensor_b.py`) |
+| `syllables/` | syllable (and wheel-state) use vs learning speed | `syllable_use_vs_learning_speed_by_stage` (overall use per modality × stage: primary), `first_session_syllables_vs_learning_speed` (session 1, + whole-profile PLS), `proficient_movement_vs_learning_speed` (proficient, per trial bin, + wheel states) |
+| `speed_prediction/` | predict learning speed from the first training session (wheel movement states × perceivable contexts; lab and task baselines), cross-validated with permutation nulls | `1_session1_prediction`, `2_session1_trial_metrics` (`speed_prediction.py`) |
+| `trial_discovery/` | can the trial be recovered from behaviour alone (no task events)? 1: periodicity of the moving / still sequence across learning, compared with the task's own rhythm | `1_periodicity` (`periodicity.py`) |
+| `raw_signals/` | raw (unsegmented) signals: how whisking co-varies with wheel, paw and licking (all pairs), within sessions and between mice, across stages; example traces | `movement_coupling` (`raw_signals.py`) |
+| `learning_cohort/` | the expanded learning cohort: all Brainwide-Map mice, trained date recomputed with the IBL criterion (1a, else 1b), groups (learner / non-learner ≥ 40 sessions / promoted near-learner / excluded), session- and mouse-level QC; learning curves, session-1 prediction of learning speed, early-session classifier of speed quartile | `1_cohort_and_learning_curves`, `2_session1_predicts_learning_speed`, `3_early_sessions_classify_speed_quartile` (`cohort.py`, `learning_curves.py`) |
+| `archive/learning_prediction_v1/` | (frozen, inputs moved / renamed so they no longer run) earlier syllable-based learning-speed prediction (CPM-style, PLS, quartile decoder, 2025–Feb 2026) and the 2023 learning-overview notebooks; superseded by `syllables/`, `speed_prediction/`, `learning_cohort/` | — |
+
+Elsewhere (paper-individuality/):
+
+| question | notebook |
+|---|---|
+| producing the paper's learning-speed files (`training_time_05-05-2026` etc.) and the per-mouse `training_data_trials_*` downloads | `learning_prediction/learning_metrics.ipynb`, `learning_data.ipynb`, `compute_learning_time.ipynb` |
+| do mice keep their syllable rank order from training to proficiency; proficient-likeness ("maturity") per modality × epoch vs learning speed | `learning_individuality/syllable_correlations.ipynb` (cells 13–15) |
+| is the arrangement of mice preserved across stages (RSA / Mantel), identification across stages | `learning_individuality/individuality_across_learning.ipynb`, `relational_structure.ipynb` |
+| syllables vs task measures (RT, accuracy, bias, engagement, learning speed), repeatability of the measures, identification from task measures (fig_ld1 D/E) | `non_emerging/session_metric_individuality.ipynb` |
+| syllable use along LD1 / the LDs | `4_mice/lda_shrinkage.ipynb`, `figure_generation/fig_ld1.ipynb`, `figure_generation/supplements/fig_syllable_use_along_lds.ipynb` |
+| LD1 vs task measures, with lab controls | `4_mice/LDA_behavior.ipynb`, `lab_controls.py` |

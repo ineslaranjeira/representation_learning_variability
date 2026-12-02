@@ -161,7 +161,7 @@ print(cross[cross['stage'] == 'Naive (hab + Early)'].round(3).to_string(index=Fa
 
 #%%
 # ---- 3. naive vs learning speed -----------------------------------------------------
-training = pd.read_parquet(REPO / 'learning_prediction' / 'training_time_05-05-2026')
+training = pd.read_parquet(REPO / 'paper-individuality' / 'learning_prediction' / 'training_time_05-05-2026')
 training['log_training'] = np.log(training['training_days'])
 training = training.loc[~training['log_training'].isin([0, 1])]
 speed = np.log(training.set_index('mouse_name')['training_days'])

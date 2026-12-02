@@ -6,7 +6,7 @@ Consistency = each mouse's own session-to-session variance of the whole syllable
 
 Against, one value per mouse:
     LD1                 the mouse's mean LD1 (saved embedding)
-    learning speed      log training days (learning_prediction/training_time_05-05-2026, as lab_controls.py:
+    learning speed      log training days (paper-individuality/learning_prediction/training_time_05-05-2026, as lab_controls.py:
                         mice with log days of exactly 0 or 1 dropped)
     state switches      mean GLM-HMM engagement-state switches per session (lab_controls' session values; the
                         one association that was between-mouse only in within_between_models.py)
@@ -39,7 +39,7 @@ import paper_style as ps
 N_PERM, SEED = 10000, 0
 FIGDIR = HERE / 'figures'
 LDA_FILE = PI / 'clustering' / 'data_files' / 'mouse_LDA_5_bins_raw_shrink0.5_wmouse_360_02-10-2026'
-TRAINING_FILE = REPO / 'learning_prediction' / 'training_time_05-05-2026'
+TRAINING_FILE = REPO / 'paper-individuality' / 'learning_prediction' / 'training_time_05-05-2026'
 CORRELATES = HERE / 'cache' / 'correlate_sessions.pqt'          # within_between_models.py's capture
 
 

@@ -35,7 +35,7 @@ REPO = HERE.parent
 PI = REPO / 'paper-individuality'
 TRIALS_DIR = PI / 'data' / 'training' / 'training_data'
 DM_DIR = PI / 'data' / 'training' / 'training_design_matrices'
-TRAINING_TIME = REPO / 'learning_prediction' / 'training_time_05-05-2026'
+TRAINING_TIME = REPO / 'paper-individuality' / 'learning_prediction' / 'training_time_05-05-2026'
 CACHE = HERE / 'epoch_structure_sessions.parquet'
 
 MOVE_THRESH = 0.1       # rad/s

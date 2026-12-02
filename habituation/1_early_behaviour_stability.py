@@ -197,7 +197,7 @@ print(bench.round(3).to_string(index=False))
 # Learning speed = training_days, the file the rest of the paper uses (loaded as in
 # learning_individuality/syllable_correlations.ipynb), with its exclusion: log_training of
 # exactly 0 or 1.
-training = pd.read_parquet(REPO / 'learning_prediction' / 'training_time_05-05-2026')
+training = pd.read_parquet(REPO / 'paper-individuality' / 'learning_prediction' / 'training_time_05-05-2026')
 training['log_training'] = np.log(training['training_days'])
 training = training.loc[~training['log_training'].isin([0, 1])]
 speed = training.set_index('mouse_name')['training_days']
