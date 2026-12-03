@@ -1,5 +1,5 @@
 """
-The learning cohort: every Brainwide Map mouse (Alyx project tag `ibl_neuropixel_brainwide_01`, taken from the SUBJECT's
+The learning cohort (selection and QC only; analyses are in representation_learning/learning_overview/): every Brainwide Map mouse (Alyx project tag `ibl_neuropixel_brainwide_01`, taken from the SUBJECT's
 project list), its training sessions and its training-status dates (representation_learning/learning_cohort/).
 
 Steps (each cached in data/training/learning_cohort/):
@@ -272,6 +272,61 @@ def backfill_quiescence_local():
     return pd.Series(out)
 
 
+QC_CHECKS = ['_task_audio_pre_trial', '_task_correct_trial_event_sequence', '_task_detected_wheel_moves', '_task_errorCue_delays',
+             '_task_error_trial_event_sequence', '_task_goCue_delays', '_task_iti_delays', '_task_n_trial_events',
+             '_task_negative_feedback_stimOff_delays', '_task_passed_trial_checks', '_task_positive_feedback_stimOff_delays',
+             '_task_response_feedback_delays', '_task_response_stimFreeze_delays', '_task_reward_volume_set',
+             '_task_reward_volumes', '_task_stimFreeze_delays', '_task_stimOff_delays', '_task_stimOff_itiIn_delays',
+             '_task_stimOn_delays', '_task_stimOn_goCue_delays', '_task_stimulus_move_before_goCue', '_task_trial_length',
+             '_task_wheel_freeze_during_quiescence', '_task_wheel_integrity', '_task_wheel_move_before_feedback',
+             '_task_wheel_move_during_closed_loop', '_task_wheel_move_during_closed_loop_bpod']
+QC_BINS = (0.5, 0.9, 0.99)               # IBL convention: >= 0.99 PASS, >= 0.9 WARNING
+QC_ENUM = {0: 'NOT_SET', 10: 'PASS', 30: 'WARNING', 40: 'FAIL', 50: 'CRITICAL'}
+
+
+def _qc_subject(m):
+    """Reading each session's extended_qc is slow (~30-40 s per session on Alyx), so the values are binned with
+    server-side filters instead: per subject and check, the sessions below each threshold in QC_BINS (fast list
+    queries); plus the overall session qc."""
+    import requests
+    from one.api import ONE
+    one = ONE(mode='remote')
+
+    def q(dj):
+        for i in range(8):
+            try:
+                return {x['id'] for x in one.alyx.rest('sessions', 'list', subject=m, django=dj)}
+            except requests.HTTPError:
+                time.sleep(2 + i)
+        return None
+    out = {}
+    for v, name in QC_ENUM.items():
+        for e in q(f'qc,{v}') or ():
+            out.setdefault(e, {})['qc'] = name
+    for c in QC_CHECKS:
+        for th in QC_BINS:
+            for e in q(f'extended_qc__{c}__lt,{th}') or ():
+                d = out.setdefault(e, {})
+                d[c] = min(d.get(c, 1.0), th)                 # value is below th (smallest threshold it fails)
+        for e in q(f'extended_qc__{c}__gte,{QC_BINS[-1]}') or ():
+            out.setdefault(e, {}).setdefault(c, 1.0)          # >= 0.99
+    return [dict(eid=e, subject=m, **d) for e, d in out.items()]
+
+
+def fetch_session_qc(n_jobs=8, overwrite=False):
+    """IBL's session QC for every session of the BWM subjects: overall `qc` (PASS / WARNING / FAIL / CRITICAL / NOT_SET)
+    and, per `_task_*` check of extended_qc, the bin of its value (fraction of trials passing): 1.0 = >= 0.99,
+    0.99 = [0.9, 0.99), 0.9 = [0.5, 0.9), 0.5 = < 0.5, NaN = check not computed. -> session_qc.pqt"""
+    f = OUT / 'session_qc.pqt'
+    if f.exists() and not overwrite:
+        return pd.read_parquet(f)
+    from joblib import Parallel, delayed
+    res = Parallel(n_jobs=n_jobs, backend='threading')(delayed(_qc_subject)(m) for m in fetch_subjects().subject)
+    R = pd.DataFrame([r for rr in res for r in rr])
+    R.to_parquet(f)
+    return R
+
+
 def subject_trials(m):
     """Aggregate table + any separately fetched sessions of mouse m."""
     parts = []
@@ -437,6 +492,7 @@ def mouse_table(Q=None):
             first_biased=later.date.min() if len(later) else None,
             # QC
             biased_before_training=bool(len(later) and later.date.min() < dates[0]),
+            n_habituation=int(((a.protocol == 'habituation') & (a.date <= dates[0])).sum()),
             first_min_contrast=first.get('min_contrast'), first_perf_easy=first.get('perf_easy'),
             first_n_contrasts=first.get('n_contrasts'),
             n_missing_trials_upto=int((~qq.has_trials).sum()), n_aborted_upto=int(qq.aborted.sum()),
@@ -466,7 +522,11 @@ def mouse_table(Q=None):
                            ['learner', 'nonlearner', 'promoted_near', 'promoted_excluded'], 'stopped_early')
     M['use_learning_speed'] = M.group.isin(['learner', 'nonlearner'])
     M['use_descriptive'] = M.group.isin(['learner', 'nonlearner', 'promoted_near'])
-    M['flag_not_naive'] = M.biased_before_training | (M.first_min_contrast < .25) | (M.first_perf_easy > .85)
+    # naive start. NOT the contrast set: the staircase can add 25 % / 12.5 % within the first session (DY_007, DY_010,
+    # PL034-37 all start day 1 on 100 / 50 % only and progress mid-session). Flagged instead: a biased session before
+    # training, or day-1 easy performance > 85 % (cohort 99th percentile 0.79; PL034-37, which also have no
+    # habituation session on Alyx -> trained before, under another name or rig)
+    M['flag_not_naive'] = M.biased_before_training | (M.first_perf_easy > .85)
     M['flag_missing'] = M.n_missing_trials_upto > 0
     M['flag_gap'] = M.n_gaps_upto > 0
     M['flag_alyx_mismatch'] = M.alyx_delta_days.abs() > 0
