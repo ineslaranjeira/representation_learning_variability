@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Learning trajectories explorer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a lab's analysis bench — clinical, quiet, every control labelled.
+   IDEA: a scientific plate whose figure you can re-plot by choosing the session description.
+   PICTURE: the 3-D trajectory figure, large; variance and loadings as its legend plates.
+   COLOUR and TYPE: white / ink, carmine and prussian accents; learning groups in the plasma ramp; Literata.
+   LAYOUT: controls in a narrow left column, figure right; stacked below 900px. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1217);--ink:light-dark(#10131a,#e8eaee);--mute:light-dark(#5b6170,#9aa1ad);
+--line:light-dark(#e3e5ea,#262b35);--panel:light-dark(#f6f7f9,#161a21);--acc:light-dark(#c1121f,#ff6b6b);--acc2:light-dark(#0b4f8a,#6fb3ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Literata,Georgia,serif;overflow-x:clip}
+header{padding:22px max(3vw,16px) 8px}
+h1{font-size:clamp(24px,3vw,34px);line-height:1.08;margin:0 0 6px;font-weight:600;text-wrap:balance}
+.sub{color:var(--mute);margin:0;max-width:80ch}
+main{display:grid;grid-template-columns:300px minmax(0,1fr);gap:18px;padding:12px max(3vw,16px) 28px}
+aside{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;align-self:start}
+aside h2{font-size:13px;margin:14px 0 6px;color:var(--mute);font-weight:600}
+aside h2:first-child{margin-top:0}
+.fg{margin:6px 0 2px;font-size:12px;color:var(--acc2)}
+label.ck{display:flex;gap:8px;align-items:center;padding:3px 0;font-size:14px;cursor:pointer}
+label.ck input{width:17px;height:17px;accent-color:var(--acc)}
+select,input[type=range]{width:100%;font:inherit;font-size:15px;padding:6px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+.row{display:flex;gap:6px;flex-wrap:wrap}.row>*{flex:1 1 70px}
+button{font:inherit;font-size:13px;padding:7px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);cursor:pointer;min-height:36px}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--acc2);outline-offset:2px}
+.stat{display:flex;gap:18px;flex-wrap:wrap;margin:0 0 8px;font-size:14px;color:var(--mute)}
+.stat b{color:var(--ink);font-size:20px;font-weight:600;margin-right:4px}
+#plot3d{height:min(68vh,640px);min-height:420px;border:1px solid var(--line);border-radius:10px}
+.plates{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:14px;margin-top:14px}
+.plates>div{border:1px solid var(--line);border-radius:10px;height:300px}
+.note{font-size:13px;color:var(--mute);margin-top:10px;max-width:95ch}
+#status{font-size:13px;color:var(--acc)}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}.plates{grid-template-columns:minmax(0,1fr)}#plot3d{height:480px}}
+</style>
+</head>
+<body>
+<header>
+<h1>Learning trajectories in session-feature space</h1>
+<p class="sub">Each training session is a point described by the features you tick. <b>PCA</b> finds the directions of largest variation over all sessions; <b>LDA</b> finds the directions that best separate the classes you choose. Each mouse becomes a path from day 1 to the end of its window; lines are averages over mice of the chosen grouping.</p>
+</header>
+<main>
+<aside>
+<h2>Method</h2>
+<div class="row"><select id="meth"><option value="pca">PCA — main axes of variation</option><option value="lda">LDA — axes separating classes</option></select></div>
+<div id="ldaBox" hidden>
+<h2>Classes to separate</h2>
+<select id="tgt">
+<option value="learned">Learners vs non-learners</option>
+<option value="speed_quartile">Learning-speed quartiles (non-learners slowest)</option>
+<option value="speed_tertile">Speed tertiles + non-learners</option>
+<option value="sex">Sex</option>
+<option value="thirst_day1">Day-1 % of reference weight (tertiles)</option>
+<option value="lab">Lab</option>
+<option value="subject">Mouse identity (alternate days held out)</option>
+</select>
+<h2>Sessions used: first <span id="ndv">10</span> training days</h2>
+<input id="nd" type="range" min="1" max="40" step="1" value="10">
+<label class="ck"><input type="checkbox" id="bt" checked> Learners: only sessions before the trained date</label>
+</div>
+<h2>Describe each session with</h2>
+<div id="feats"></div>
+<div class="row" style="margin-top:8px"><button id="bDef">Defaults</button><button id="bAll">All</button><button id="bNone">None</button></div>
+<h2>Missing values</h2>
+<select id="nan"><option value="drop">Drop sessions missing a feature</option><option value="mean">Fill with the feature's mean</option></select>
+<h2>Colour and average by</h2>
+<select id="grp">
+<option value="speed_tertile">Learning speed (tertiles) + non-learners</option>
+<option value="speed_quartile">Learning speed quartiles (non-learners slowest)</option>
+<option value="group">Learner / non-learner / near-learner</option>
+<option value="sex">Sex</option>
+<option value="lab">Lab</option>
+<option value="thirst_day1">Day-1 % of reference weight (tertiles)</option>
+</select>
+<h2>Average along</h2>
+<div class="row"><select id="tax"><option value="pos">Fraction of window</option><option value="day">Training day (1–40)</option></select>
+<select id="nb"><option>5</option><option selected>10</option><option>15</option></select></div>
+<h2>Axes</h2>
+<div class="row"><select id="ax0"></select><select id="ax1"></select><select id="ax2"></select></div>
+<h2>Individual mice shown: <span id="nmv">30</span></h2>
+<input id="nm" type="range" min="0" max="150" step="5" value="30">
+<p id="status"></p>
+</aside>
+<section>
+<div class="stat"><span><b id="sM">–</b>mice</span><span><b id="sS">–</b>sessions</span><span><b id="sF">–</b>input dimensions</span><span><b id="sV">–</b><span id="sVl">variance in the 3 axes</span></span><span id="cvBox" hidden><b id="sCV">–</b><span id="sCVl"></span></span></div>
+<div id="plot3d"></div>
+<div class="plates"><div id="pVar"></div><div id="pLoad"></div></div>
+<p class="note">Sessions: learners from day 1 to their trained date, non-learners their first 40 training days, near-learners all training (401 mice, 9,717 sessions before missing values; not-naive mice excluded). Features are z-scored over sessions; sex is male = 1; lab is one-hot. Each component's sign is set so it increases over training (positive correlation with the fraction of window). Averages: each mouse's sessions are averaged within a bin or day first, then mice are averaged; days with fewer than 10 mice in a group are not drawn. Individual mice are 3-session running means, a random sample, coloured by their group. Psychometric fits are missing on days 1–2, so ticking them drops those days unless missing values are filled.<br><b>LDA</b>: fitted on the sessions of the first N training days (everyone compared on the same days; learners before their trained date), equal weight per class, within-class covariance shrunk 10 % towards the identity. Axes shown are fitted on all those sessions (descriptive). The accuracy above is cross-validated by mouse: 10 folds of mice, each held-out mouse is assigned to the class whose mean is nearest in discriminant space (averaged over its sessions); balanced accuracy, chance = 1 / number of classes. The second plate shows structure correlations (correlation of each feature with the discriminant score), which are easier to read than raw weights when features are correlated. Notebook 6 has the version with a shuffled-label null.<br><b>Mouse identity</b>: classes are the mice (those with ≥ 4 sessions in the window). Each mouse's sessions are split by alternate training days: the model is fitted on even days and identifies the odd-day sessions, and vice versa, assigning each session to the mouse whose mean is nearest using all discriminant axes. Caveat: neighbouring days are similar because learning is gradual, and mice share labs and rigs, so identity here mixes individuality with learning stage and lab; narrow the day window to compare mice at a similar stage.</p>
+</section>
+</main>
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+<script>
+{
+const PAL={speed_tertile:{fast:'#f89540',medium:'#bf3984',slow:'#5601a4',nonlearner:'#8a8f98'},
+ speed_quartile:{Q1:'#f89540',Q2:'#d6556d',Q3:'#8e2c9a',Q4:'#3b0f70'},
+ group:{learner:'#bf3984',nonlearner:'#8a8f98',promoted_near:'#f89540'},
+ sex:{F:'#f89540',M:'#5601a4',U:'#8a8f98'},
+ thirst_day1:{'day-1 most deprived':'#5601a4','day-1 middle':'#bf3984','day-1 least deprived':'#f89540'}};
+const LABC=['#1f77b4','#e15759','#59a14f','#f28e2b','#76b7b2','#b07aa1','#edc948','#9c755f','#4e79a7','#ff9da7','#86bcb6','#bab0ac'];
+const $=id=>document.getElementById(id);
+let D=null, cols=null, N=0;
+const dark=()=>matchMedia('(prefers-color-scheme: dark)').matches&&document.documentElement.dataset.theme!=='light'||document.documentElement.dataset.theme==='dark';
+const fontC=()=>getComputedStyle(document.body).color;
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+
+function buildControls(){
+  const F=D.features, groups={};
+  Object.entries(F).forEach(([k,v])=>{(groups[v.group]=groups[v.group]||[]).push([k,v])});
+  $('feats').innerHTML=Object.entries(groups).map(([g,list])=>`<div class="fg">${esc(g)}</div>`+
+    list.map(([k,v])=>`<label class="ck"><input type="checkbox" id="f_${esc(k)}" data-k="${esc(k)}" ${D.default.includes(k)?'checked':''}> ${esc(v.label)}</label>`).join('')).join('');
+  for(let a=0;a<3;a++){$('ax'+a).innerHTML=[1,2,3,4,5,6].map(i=>`<option value="${i-1}" ${i-1===a?'selected':''}>PC${i}</option>`).join('')}
+  document.querySelectorAll('#feats input').forEach(e=>e.addEventListener('change',schedule));
+  ['nan','grp','tax','nb','ax0','ax1','ax2','meth','tgt','bt'].forEach(id=>$(id).addEventListener('change',schedule));
+  $('nd').addEventListener('input',()=>{$('ndv').textContent=$('nd').value;schedule()});
+  $('meth').addEventListener('change',()=>{$('ldaBox').hidden=$('meth').value!=='lda'});
+  $('nm').addEventListener('input',()=>{$('nmv').textContent=$('nm').value;schedule()});
+  $('bDef').onclick=()=>{document.querySelectorAll('#feats input').forEach(e=>e.checked=D.default.includes(e.dataset.k));schedule()};
+  $('bAll').onclick=()=>{document.querySelectorAll('#feats input').forEach(e=>e.checked=true);schedule()};
+  $('bNone').onclick=()=>{document.querySelectorAll('#feats input').forEach(e=>e.checked=false);schedule()};
+}
+let tmr=null;function schedule(){clearTimeout(tmr);tmr=setTimeout(compute,120)}
+
+function jacobi(A){ // symmetric eigen decomposition
+  const n=A.length, V=A.map((r,i)=>r.map((_,j)=>i===j?1:0)), a=A.map(r=>r.slice());
+  for(let sweep=0;sweep<100;sweep++){
+    let off=0;for(let i=0;i<n;i++)for(let j=i+1;j<n;j++)off+=a[i][j]*a[i][j];
+    if(off<1e-12)break;
+    for(let p=0;p<n;p++)for(let q=p+1;q<n;q++){
+      if(Math.abs(a[p][q])<1e-15)continue;
+      const th=(a[q][q]-a[p][p])/(2*a[p][q]), t=Math.sign(th||1)/(Math.abs(th)+Math.sqrt(th*th+1)), c=1/Math.sqrt(t*t+1), s=t*c;
+      for(let k=0;k<n;k++){const akp=a[k][p],akq=a[k][q];a[k][p]=c*akp-s*akq;a[k][q]=s*akp+c*akq}
+      for(let k=0;k<n;k++){const apk=a[p][k],aqk=a[q][k];a[p][k]=c*apk-s*aqk;a[q][k]=s*apk+c*aqk}
+      for(let k=0;k<n;k++){const vkp=V[k][p],vkq=V[k][q];V[k][p]=c*vkp-s*vkq;V[k][q]=s*vkp+c*vkq}
+    }
+  }
+  const idx=[...Array(n).keys()].sort((i,j)=>a[j][j]-a[i][i]);
+  return {vals:idx.map(i=>a[i][i]),vecs:idx.map(i=>V.map(r=>r[i]))};
+}
+
+function compute(){
+  const sel=[...document.querySelectorAll('#feats input')].filter(e=>e.checked).map(e=>e.dataset.k);
+  if(sel.length<2){$('status').textContent='Tick at least two features.';return}
+  $('status').textContent='';
+  // build columns
+  const names=[], X=[];
+  sel.forEach(k=>{const c=D.features[k].col;
+    if(k==='sex'){names.push('sex (male = 1)');X.push(cols.sex.map(v=>v==='M'?1:v==='F'?0:null))}
+    else if(k==='lab'){[...new Set(cols.lab)].sort().forEach(l=>{names.push('lab: '+l);X.push(cols.lab.map(v=>v===l?1:0))})}
+    else{names.push(D.features[k].label);X.push(cols[c])}});
+  const p=X.length, mode=$('nan').value;
+  let rows=[...Array(N).keys()];
+  if($('meth').value==='lda'){
+    const nd=+$('nd').value, bt=$('bt').checked, tgt=$('tgt').value;
+    rows=rows.filter(i=>cols.day[i]<=nd&&!(bt&&cols.group[i]==='learner'&&cols.day[i]===LASTDAY[cols.subject[i]]));
+    rows=rows.filter(i=>{const y=label(i,tgt);return y!==null});
+  }
+  if(mode==='drop')rows=rows.filter(i=>X.every(col=>col[i]!==null));
+  const mu=X.map(col=>{let s=0,n=0;rows.forEach(i=>{if(col[i]!==null){s+=col[i];n++}});return s/Math.max(n,1)});
+  const Z=X.map((col,j)=>rows.map(i=>col[i]===null?mu[j]:col[i]));
+  const sd=Z.map((z,j)=>{let s=0;z.forEach(v=>s+=(v-mu[j])**2);return Math.sqrt(s/Math.max(z.length-1,1))||1});
+  Z.forEach((z,j)=>{for(let i=0;i<z.length;i++)z[i]=(z[i]-mu[j])/sd[j]});
+  const n=rows.length;
+  if($('meth').value==='lda'){return computeLDA(rows,Z,names)}
+  $('cvBox').hidden=true;$('sVl').textContent='variance in the 3 axes';
+  const C=Z.map(a=>Z.map(b=>{let s=0;for(let i=0;i<n;i++)s+=a[i]*b[i];return s/(n-1)}));
+  const {vals,vecs}=jacobi(C), tot=vals.reduce((s,v)=>s+Math.max(v,0),0), K=Math.min(6,p);
+  const pos=rows.map(i=>cols.pos_w[i]), pm=pos.reduce((s,v)=>s+v,0)/n;
+  const S=[];
+  for(let k=0;k<K;k++){
+    const w=vecs[k]; let sc=new Float64Array(n);
+    for(let i=0;i<n;i++){let s=0;for(let j=0;j<p;j++)s+=Z[j][i]*w[j];sc[i]=s}
+    let cov=0;for(let i=0;i<n;i++)cov+=(sc[i])*(pos[i]-pm);
+    if(cov<0){for(let i=0;i<n;i++)sc[i]=-sc[i];for(let j=0;j<p;j++)w[j]=-w[j]}
+    S.push(sc);
+  }
+  for(let a=0;a<3;a++){[...$('ax'+a).options].forEach(o=>o.disabled=+o.value>=K)}
+  const ax=[0,1,2].map(a=>Math.min(+$('ax'+a).value,K-1));
+  const used=new Set(rows.map(i=>cols.subject[i]));
+  $('sM').textContent=used.size;$('sS').textContent=n.toLocaleString();$('sF').textContent=p;
+  $('sV').textContent=(ax.reduce((s,a)=>s+Math.max(vals[a],0),0)/tot*100).toFixed(0)+' %';
+  draw3d(rows,S,ax,vals,tot);drawVar(vals,tot,ax);drawLoad(vecs,names,ax,vals,tot);
+}
+
+let LASTDAY={};
+function label(i,tgt){
+  if(tgt==='learned'){const g=cols.group[i];return g==='learner'||g==='nonlearner'?g:null}
+  if(tgt==='subject')return cols.subject[i];
+  const v=cols[tgt][i];return v==='unknown'||v==='U'||v==='nan'?null:v;
+}
+function chol(A){const n=A.length,L=A.map(()=>new Array(n).fill(0));
+  for(let i=0;i<n;i++)for(let j=0;j<=i;j++){let s=A[i][j];for(let k=0;k<j;k++)s-=L[i][k]*L[j][k];L[i][j]=i===j?Math.sqrt(Math.max(s,1e-12)):s/L[j][j]}return L}
+function invL(L){const n=L.length,I=L.map(()=>new Array(n).fill(0));
+  for(let i=0;i<n;i++){I[i][i]=1/L[i][i];for(let j=0;j<i;j++){let s=0;for(let k=j;k<i;k++)s-=L[i][k]*I[k][j];I[i][j]=s/L[i][i]}}return I}
+function fitLDA(Z,y,idx,classes,kmax=3){ // Z: p x n columns; idx: rows used
+  const p=Z.length, Cn=classes.length, m=classes.map(()=>new Array(p).fill(0)), cnt=new Array(Cn).fill(0), ci={};
+  classes.forEach((c,k)=>ci[c]=k);
+  idx.forEach(r=>{const k=ci[y[r]];cnt[k]++;for(let j=0;j<p;j++)m[k][j]+=Z[j][r]});
+  m.forEach((v,k)=>v.forEach((_,j)=>v[j]/=Math.max(cnt[k],1)));
+  const g=new Array(p).fill(0);m.forEach(v=>v.forEach((x,j)=>g[j]+=x/Cn));
+  const Sb=[...Array(p)].map((_,a)=>[...Array(p)].map((_,b)=>m.reduce((s,v)=>s+(v[a]-g[a])*(v[b]-g[b]),0)/Cn));
+  const Sw=[...Array(p)].map(()=>new Array(p).fill(0));
+  idx.forEach(r=>{const v=m[ci[y[r]]];for(let a=0;a<p;a++){const da=Z[a][r]-v[a];for(let b=a;b<p;b++)Sw[a][b]+=da*(Z[b][r]-v[b])}});
+  let tr=0;for(let a=0;a<p;a++){for(let b=a;b<p;b++){Sw[a][b]/=Math.max(idx.length-Cn,1);Sw[b][a]=Sw[a][b]}tr+=Sw[a][a]}
+  for(let a=0;a<p;a++)for(let b=0;b<p;b++)Sw[a][b]=.9*Sw[a][b]+(a===b?.1*tr/p:0);
+  const Li=invL(chol(Sw)), Li_t=Li[0].map((_,j)=>Li.map(r=>r[j]));
+  const mul=(A,B)=>A.map(r=>B[0].map((_,j)=>r.reduce((s,x,k)=>s+x*B[k][j],0)));
+  const M=mul(mul(Li,Sb),Li_t), {vals,vecs}=jacobi(M), K=Math.min(Cn-1,p,kmax);
+  const W=vecs.slice(0,K).map(v=>Li_t.map(r=>r.reduce((s,x,k)=>s+x*v[k],0)));
+  const proj=r=>W.map(w=>w.reduce((s,x,j)=>s+x*Z[j][r],0));
+  const cm=m.map(v=>W.map(w=>w.reduce((s,x,j)=>s+x*v[j],0)));
+  return {W,K,vals:vals.slice(0,K),cm,proj};
+}
+function computeLDA(rows,Z,names){
+  const tgt=$('tgt').value;
+  if(tgt==='subject'){                      // identity: keep mice with >= 4 sessions in the window
+    const cnt={};rows.forEach(i=>cnt[cols.subject[i]]=(cnt[cols.subject[i]]||0)+1);
+    const keep=rows.map((i,r)=>cnt[cols.subject[i]]>=4);
+    rows=rows.filter((_,r)=>keep[r]);Z=Z.map(z=>z.filter((_,r)=>keep[r]));
+  }
+  const n=rows.length;
+  const y=rows.map(i=>label(i,tgt)), classes=Object.keys(PAL[tgt==='learned'?'group':tgt]||{}).filter(c=>y.includes(c)).concat([...new Set(y)].filter(c=>!((PAL[tgt==='learned'?'group':tgt]||{})[c])).sort());
+  if(classes.length<2){$('status').textContent='Fewer than two classes in these sessions.';return}
+  const all=[...Array(n).keys()], fit=fitLDA(Z,y,all,classes), K=fit.K;
+  // orient: first class (fastest / learner / ...) on the positive side
+  fit.W.forEach((w,k)=>{if(fit.cm[0][k]<0){for(let j=0;j<w.length;j++)w[j]=-w[j];fit.cm.forEach(c=>c[k]=-c[k])}});
+  const S=fit.W.map(w=>{const sc=new Float64Array(n);for(let r=0;r<n;r++){let s=0;for(let j=0;j<w.length;j++)s+=w[j]*Z[j][r];sc[r]=s}return sc});
+  if(tgt==='subject')return identity(rows,Z,names,y,classes,S,fit);
+  // cross-validated by mouse
+  const mice=[...new Set(rows.map(i=>cols.subject[i]))];let seed=11;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+  for(let i=mice.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[mice[i],mice[j]]=[mice[j],mice[i]]}
+  const fold={};mice.forEach((m,k)=>fold[m]=k%10);
+  const pred={},truth={};
+  for(let f=0;f<10;f++){
+    const tr=all.filter(r=>fold[cols.subject[rows[r]]]!==f), te=all.filter(r=>fold[cols.subject[rows[r]]]===f);
+    if(!te.length)continue;const cl=classes.filter(c=>tr.some(r=>y[r]===c));if(cl.length<2)continue;
+    const md=fitLDA(Z,y,tr,cl), acc={};
+    te.forEach(r=>{const m=cols.subject[rows[r]], z=md.proj(r);acc[m]=acc[m]||new Array(cl.length).fill(0);
+      md.cm.forEach((c,k)=>acc[m][k]+=c.reduce((s,x,q)=>s+(z[q]-x)**2,0));truth[m]=y[r]});
+    Object.entries(acc).forEach(([m,d])=>pred[m]=cl[d.indexOf(Math.min(...d))]);
+  }
+  const rec=classes.map(c=>{const ms=Object.keys(truth).filter(m=>truth[m]===c);return ms.length?ms.filter(m=>pred[m]===c).length/ms.length:null}).filter(v=>v!==null);
+  const bal=rec.reduce((s,v)=>s+v,0)/rec.length;
+  $('cvBox').hidden=false;$('sCV').textContent=(bal*100).toFixed(0)+' %';$('sCVl').textContent=`balanced accuracy by mouse (chance ${(100/classes.length).toFixed(0)} %)`;
+  const used=new Set(rows.map(i=>cols.subject[i]));
+  $('sM').textContent=used.size;$('sS').textContent=n.toLocaleString();$('sF').textContent=Z.length;
+  const tot=fit.vals.reduce((s,v)=>s+v,0);$('sV').textContent=K;$('sVl').textContent=K===1?'discriminant axis':'discriminant axes';
+  for(let a=0;a<3;a++){[...$('ax'+a).options].forEach(o=>o.disabled=+o.value>=K)}
+  const ax=[0,1,2].map(a=>Math.min(+$('ax'+a).value,K-1));
+  if(K>=3)draw3d(rows,S,ax,fit.vals,tot,'LD',tgt==='learned'?'group':tgt,y);else draw2d(rows,S,K,tgt==='learned'?'group':tgt,y,classes);
+  drawVar(fit.vals,tot,[...Array(K).keys()],'LD','Separation carried by each axis');
+  // structure correlations
+  const sc=[...Array(K).keys()].map(k=>Z.map(z=>{let mx=0,my=0;for(let r=0;r<n;r++){mx+=z[r];my+=S[k][r]}mx/=n;my/=n;let a=0,b=0,c=0;for(let r=0;r<n;r++){a+=(z[r]-mx)*(S[k][r]-my);b+=(z[r]-mx)**2;c+=(S[k][r]-my)**2}return a/Math.sqrt(b*c||1)}));
+  drawLoad(sc,names,[...Array(K).keys()],null,null,'LD','Structure correlations: feature vs discriminant score (+ = towards '+classes[0]+')');
+}
+function identity(rows,Z,names,y,classes,S,fit){
+  // 2-fold by alternate training days within every mouse: fit on even days, identify odd-day sessions, and vice versa.
+  // Identification = nearest class mean using ALL discriminant axes (up to the number of features).
+  const n=rows.length, p=Z.length, all=[...Array(n).keys()];
+  let hit=0,top5=0,tot=0;const ranks=[];
+  for(const par of [0,1]){
+    const tr=all.filter(r=>cols.day[rows[r]]%2!==par), te=all.filter(r=>cols.day[rows[r]]%2===par);
+    const cl=classes.filter(c=>tr.some(r=>y[r]===c));
+    const md=fitLDA(Z,y,tr,cl,p);
+    te.forEach(r=>{if(!cl.includes(y[r]))return;const z=md.proj(r);
+      const d=md.cm.map(c=>c.reduce((s,x,q)=>s+(z[q]-x)**2,0));
+      const t=d[cl.indexOf(y[r])], rk=d.filter(v=>v<t).length;
+      tot++;if(rk===0)hit++;if(rk<5)top5++;ranks.push(rk+1)});
+  }
+  ranks.sort((a,b)=>a-b);
+  const M=classes.length;
+  $('cvBox').hidden=false;$('sCV').textContent=(100*hit/tot).toFixed(1)+' %';
+  $('sCVl').textContent=`of held-out sessions identified (chance ${(100/M).toFixed(2)} %; top-5 ${(100*top5/tot).toFixed(0)} %, chance ${(500/M).toFixed(1)} %; median rank ${ranks[Math.floor(ranks.length/2)]} of ${M})`;
+  $('sM').textContent=M;$('sS').textContent=n.toLocaleString();$('sF').textContent=p;
+  const tot2=fit.vals.reduce((s,v)=>s+v,0);$('sV').textContent=fit.K;$('sVl').textContent='discriminant axes shown';
+  for(let a=0;a<3;a++){[...$('ax'+a).options].forEach(o=>o.disabled=+o.value>=fit.K)}
+  const ax=[0,1,2].map(a=>Math.min(+$('ax'+a).value,fit.K-1));
+  draw3d(rows,S,ax,fit.vals,tot2,'LD');                    // coloured by the 'colour and average by' grouping
+  drawVar(fit.vals,tot2,[...Array(fit.K).keys()],'LD','Separation between mice carried by each axis');
+  const sc=[...Array(fit.K).keys()].map(k=>Z.map(z=>{let mx=0,my=0;for(let r=0;r<n;r++){mx+=z[r];my+=S[k][r]}mx/=n;my/=n;let a=0,b=0,c=0;for(let r=0;r<n;r++){a+=(z[r]-mx)*(S[k][r]-my);b+=(z[r]-mx)**2;c+=(S[k][r]-my)**2}return a/Math.sqrt(b*c||1)}));
+  drawLoad(sc,names,[...Array(fit.K).keys()],null,null,'LD','Structure correlations: which features make mice distinguishable');
+}
+
+function draw2d(rows,S,K,g,y,classes){
+  const pal=Object.assign({},PAL[g]||{});if(g==='lab')classes.forEach((l,i)=>pal[l]=LABC[i%LABC.length]);
+  const tax=$('tax').value, nb=+$('nb').value, f=fontC(), tr=[];
+  classes.forEach(lv=>{
+    const acc={};rows.forEach((i,r)=>{if(y[r]!==lv)return;const b=tax==='pos'?Math.min(Math.floor(cols.pos_w[i]*nb),nb-1):cols.day[i];
+      const key=cols.subject[i]+'|'+b;(acc[key]=acc[key]||{b,s:[0,0],n:0});for(let k=0;k<K;k++)acc[key].s[k]+=S[k][r];acc[key].n++});
+    const byb={};Object.values(acc).forEach(o=>(byb[o.b]=byb[o.b]||[]).push(o.s.map(v=>v/o.n)));
+    const bs=Object.keys(byb).map(Number).sort((a,b)=>a-b).filter(b=>tax==='pos'||byb[b].length>=5);
+    const mean=k=>bs.map(b=>byb[b].reduce((s,m)=>s+m[k],0)/byb[b].length);
+    const sem=k=>bs.map(b=>{const v=byb[b].map(m=>m[k]),mu=v.reduce((s,x)=>s+x,0)/v.length;return 1.96*Math.sqrt(v.reduce((s,x)=>s+(x-mu)**2,0)/Math.max(v.length-1,1)/v.length)});
+    const nM=new Set(rows.filter((i,r)=>y[r]===lv).map(i=>cols.subject[i])).size, c=pal[lv]||'#999';
+    const xs=bs.map(b=>tax==='pos'?(b+.5)/nb:b);
+    if(K===1)tr.push({type:'scatter',mode:'lines+markers',x:xs,y:mean(0),error_y:{array:sem(0),color:c,thickness:1},name:`${lv} (n=${nM})`,line:{color:c,width:2.5},marker:{color:c}});
+    else tr.push({type:'scatter',mode:'lines+markers',x:mean(0),y:mean(1),name:`${lv} (n=${nM})`,line:{color:c,width:2.5},marker:{color:c,size:bs.map((_,t)=>4+8*t/Math.max(bs.length-1,1))},text:bs.map(b=>tax==='pos'?`bin ${b+1}`:`day ${b}`),hovertemplate:'%{text}<extra>%{fullData.name}</extra>'});
+  });
+  const grid=dark()?'#2a303b':'#e3e5ea';
+  Plotly.react('plot3d',tr,{paper_bgcolor:'rgba(0,0,0,0)',plot_bgcolor:'rgba(0,0,0,0)',font:{family:'Literata, Georgia, serif',color:f},margin:{l:60,r:20,t:20,b:50},
+    xaxis:{title:{text:K===1?(tax==='pos'?'fraction of window':'training day'):'LD1'},gridcolor:grid},yaxis:{title:{text:K===1?'LD1 (mean over mice, 95 % CI)':'LD2'},gridcolor:grid},legend:{x:0,y:1.08,orientation:'h'}},
+    {responsive:true,displaylogo:false,modeBarButtonsToRemove:['toImage']});
+}
+
+function draw3d(rows,S,ax,vals,tot,pre='PC',gOverride=null,yv=null){
+  const g=gOverride||$('grp').value, tax=$('tax').value, nb=+$('nb').value, pal=Object.assign({},PAL[g]||{});
+  const val=(i,r)=>yv?yv[r]:cols[g][i];
+  const levels=[...new Set(rows.map((i,r)=>val(i,r)))].filter(v=>v!=='unknown'&&v!=='nan'&&v!==null).sort();
+  if(g==='lab')levels.forEach((l,i)=>pal[l]=LABC[i%LABC.length]);
+  const order=Object.keys(pal).filter(k=>levels.includes(k)).concat(levels.filter(l=>!(l in pal)));
+  const tr=[];
+  // individual mice
+  const nm=+$('nm').value;
+  if(nm>0){
+    const bym={};rows.forEach((i,r)=>{const m=cols.subject[i];(bym[m]=bym[m]||[]).push(r)});
+    const ms=Object.keys(bym);let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+    for(let i=ms.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[ms[i],ms[j]]=[ms[j],ms[i]]}
+    ms.slice(0,nm).forEach(m=>{const rr=bym[m].sort((a,b)=>cols.day[rows[a]]-cols.day[rows[b]]);
+      const sm=k=>rr.map((_,t)=>{const w=rr.slice(Math.max(0,t-1),t+2);return w.reduce((s,r)=>s+S[ax[k]][r],0)/w.length});
+      tr.push({type:'scatter3d',mode:'lines',x:sm(0),y:sm(1),z:sm(2),line:{color:pal[val(rows[rr[0]],rr[0])]||'#999',width:1.5},opacity:.35,name:m,showlegend:false,hoverinfo:'name'})});
+  }
+  // group means: per mouse x bin, then over mice
+  order.forEach(lv=>{
+    const acc={};
+    rows.forEach((i,r)=>{if(val(i,r)!==lv)return;
+      const b=tax==='pos'?Math.min(Math.floor(cols.pos_w[i]*nb),nb-1):cols.day[i]; if(tax==='day'&&b>40)return;
+      const key=cols.subject[i]+'|'+b;(acc[key]=acc[key]||{b,s:[0,0,0],n:0});ax.forEach((a,k)=>acc[key].s[k]+=S[a][r]);acc[key].n++});
+    const byb={};Object.values(acc).forEach(o=>{const m=o.s.map(v=>v/o.n);(byb[o.b]=byb[o.b]||[]).push(m)});
+    const bs=Object.keys(byb).map(Number).sort((a,b)=>a-b).filter(b=>tax==='pos'||byb[b].length>=10);
+    if(!bs.length)return;
+    const mean=k=>bs.map(b=>byb[b].reduce((s,m)=>s+m[k],0)/byb[b].length);
+    const nM=new Set(rows.filter((i,r)=>val(i,r)===lv).map(i=>cols.subject[i])).size;
+    tr.push({type:'scatter3d',mode:'lines+markers',x:mean(0),y:mean(1),z:mean(2),name:`${lv} (n=${nM})`,
+      line:{color:pal[lv]||'#999',width:7},marker:{size:bs.map((_,t)=>2.5+6*t/Math.max(bs.length-1,1)),color:pal[lv]||'#999'},
+      text:bs.map(b=>tax==='pos'?`bin ${b+1}/${nb}`:`day ${b}`),hovertemplate:'%{text}<extra>%{fullData.name}</extra>'});
+  });
+  const f=fontC(), lab=a=>`${pre}${a+1} (${(Math.max(vals[a],0)/tot*100).toFixed(0)} %)`;
+  const axs=t=>({title:{text:t},color:f,gridcolor:dark()?'#2a303b':'#e3e5ea',zerolinecolor:dark()?'#3a414d':'#c8ccd4',backgroundcolor:'rgba(0,0,0,0)'});
+  Plotly.react('plot3d',tr,{paper_bgcolor:'rgba(0,0,0,0)',font:{family:'Literata, Georgia, serif',color:f},margin:{l:0,r:0,t:10,b:0},
+    scene:{xaxis:axs(lab(ax[0])),yaxis:axs(lab(ax[1])),zaxis:axs(lab(ax[2]))},legend:{x:0,y:1,bgcolor:'rgba(0,0,0,0)',itemsizing:'constant'},uirevision:'keep'},
+    {responsive:true,displaylogo:false,modeBarButtonsToRemove:['toImage']});
+}
+function drawVar(vals,tot,ax,pre='PC',ttl='Variance explained'){
+  const v=vals.map(x=>Math.max(x,0)/tot*100), f=fontC();let c=0;const cum=v.map(x=>c+=x);
+  Plotly.react('pVar',[{type:'bar',x:v.map((_,i)=>pre+(i+1)),y:v,marker:{color:v.map((_,i)=>ax.includes(i)?'#c1121f':'#9aa1ad')},name:'% variance',hovertemplate:'%{y:.1f} %<extra></extra>'},
+    {type:'scatter',mode:'lines+markers',x:v.map((_,i)=>pre+(i+1)),y:cum,name:'cumulative',line:{color:'#0b4f8a'},hovertemplate:'%{y:.0f} %<extra>cumulative</extra>'}],
+    {title:{text:ttl,font:{size:14}},paper_bgcolor:'rgba(0,0,0,0)',plot_bgcolor:'rgba(0,0,0,0)',font:{family:'Literata, Georgia, serif',color:f,size:12},
+     margin:{l:40,r:10,t:36,b:36},showlegend:false,yaxis:{ticksuffix:' %',gridcolor:dark()?'#2a303b':'#eceef2',range:[0,100]}},{responsive:true,displaylogo:false,modeBarButtonsToRemove:['toImage']});
+}
+function drawLoad(vecs,names,ax,vals,tot,pre='PC',ttl='What the plotted components are made of (loadings)'){
+  const f=fontC(), z=ax.map(a=>vecs[a]);
+  Plotly.react('pLoad',[{type:'heatmap',z,x:names,y:ax.map(a=>`${pre}${a+1}`),zmin:-.8,zmax:.8,colorscale:'RdBu',reversescale:true,
+    text:z.map(r=>r.map(v=>v.toFixed(2))),texttemplate:'%{text}',textfont:{size:10},hovertemplate:'%{y} · %{x}: %{z:.2f}<extra></extra>',colorbar:{title:{text:'loading'},thickness:10}}],
+    {title:{text:ttl,font:{size:14}},paper_bgcolor:'rgba(0,0,0,0)',plot_bgcolor:'rgba(0,0,0,0)',
+     font:{family:'Literata, Georgia, serif',color:f,size:11},margin:{l:44,r:10,t:36,b:110},xaxis:{tickangle:-40,automargin:true},yaxis:{autorange:'reversed'}},
+    {responsive:true,displaylogo:false,modeBarButtonsToRemove:['toImage']});
+}
+
+$('status').textContent='Loading sessions…';
+fetch('data.json').then(r=>r.json()).then(j=>{D=j;cols=j.cols;N=j.n;
+  cols.subject.forEach((m,i)=>{LASTDAY[m]=Math.max(LASTDAY[m]||0,cols.day[i])});buildControls();compute()})
+  .catch(e=>{$('status').textContent='Could not load the session data: '+e.message});
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>D&&compute());
+new MutationObserver(()=>D&&compute()).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+}
+</script>
+</body>
+</html>
