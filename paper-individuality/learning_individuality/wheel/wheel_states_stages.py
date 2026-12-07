@@ -55,7 +55,7 @@ def _dm_path(mouse, eid):
     for d in (DM_TRAINING, DM_STAGES):
         if (d / f'design_matrix_{eid}_{mouse}').exists():
             return d
-    # streamed sessions (representation_learning/learning_cohort/wheel_stream.py) keep only the trials file
+    # streamed sessions (representation_learning/wheel_segmentation/wheel_stream.py) keep only the trials file
     for d in (DM_TRAINING, DM_STAGES):
         if (d / f'trials_{eid}_{mouse}').exists():
             return d

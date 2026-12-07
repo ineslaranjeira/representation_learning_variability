@@ -1,5 +1,5 @@
 """
-Wheel movements for the BWM learning cohort, streamed session by session (representation_learning/learning_cohort/).
+Wheel movements for the BWM learning cohort, streamed session by session (representation_learning/wheel_segmentation/; cohort definition: learning_cohort/cohort.py).
 
 Per training session (session_ok, mouse in a descriptive group, not-naive mice excluded; learners up to and including
 their trained date, non-learners their first 40 training dates, promoted near-learners all training sessions):
@@ -28,7 +28,7 @@ import pandas as pd
 
 HERE = pathlib.Path(__file__).resolve().parent
 RL = HERE.parent
-for _d in (RL / 'wheel_segmentation', RL):
+for _d in (RL / 'learning_cohort', HERE):
     if str(_d) not in sys.path:
         sys.path.insert(0, str(_d))
 import cohort as co                       # noqa: E402
