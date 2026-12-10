@@ -38,21 +38,26 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 .plates>div{border:1px solid var(--line);border-radius:10px;height:300px}
 .note{font-size:13px;color:var(--mute);margin-top:10px;max-width:95ch}
 #status{font-size:13px;color:var(--acc)}
+details{margin:4px 0}details summary{cursor:pointer;list-style-position:outside;margin-left:14px}
+.cnt{color:var(--mute);font-size:11px}.gl{display:flex;gap:6px;margin:2px 0 4px}.gl button{min-height:28px;padding:3px 9px;font-size:12px}
+button:disabled{opacity:.45;cursor:default}
 @media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}.plates{grid-template-columns:minmax(0,1fr)}#plot3d{height:480px}}
 </style>
 </head>
 <body>
 <header>
 <h1>Learning trajectories in session-feature space</h1>
-<p class="sub">Each training session is a point described by the features you tick. <b>PCA</b> finds the directions of largest variation over all sessions; <b>LDA</b> finds the directions that best separate the classes you choose. Each mouse becomes a path from day 1 to the end of its window; lines are averages over mice of the chosen grouping.</p>
+<p class="sub">Each training session is a point described by the features you tick: trial measures, and the session's <b>wheel movements</b> (which of 15 movement types the mouse makes in each trial epoch, how many and how fast). <b>PCA</b> finds the directions of largest variation over all sessions; <b>LDA</b> finds the directions that best separate the classes you choose. Each mouse becomes a path from day 1 to the end of its window; lines are averages over mice of the chosen grouping.</p>
 </header>
 <main>
 <aside>
 <h2>Method</h2>
-<div class="row"><select id="meth"><option value="pca">PCA — main axes of variation</option><option value="lda">LDA — axes separating classes</option></select></div>
+<div class="row"><select id="meth"><option value="pca">PCA — main axes of variation</option><option value="lda">LDA — axes separating classes</option><option value="pls">PLS — axes predicting learning speed</option></select></div>
 <div id="ldaBox" hidden>
+<div id="tgtBox">
 <h2>Classes to separate</h2>
 <select id="tgt">
+<option value="speed_quintile">Learning-speed quintiles + non-learners</option>
 <option value="learned">Learners vs non-learners</option>
 <option value="speed_quartile">Learning-speed quartiles (non-learners slowest)</option>
 <option value="speed_tertile">Speed tertiles + non-learners</option>
@@ -61,17 +66,26 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 <option value="lab">Lab</option>
 <option value="subject">Mouse identity (alternate days held out)</option>
 </select>
+</div>
+<p id="plsNote" class="note" hidden>PLS target: log training days to trained, learners only.</p>
 <h2>Sessions used: first <span id="ndv">10</span> training days</h2>
 <input id="nd" type="range" min="1" max="40" step="1" value="10">
 <label class="ck"><input type="checkbox" id="bt" checked> Learners: only sessions before the trained date</label>
 </div>
 <h2>Describe each session with</h2>
 <div id="feats"></div>
-<div class="row" style="margin-top:8px"><button id="bDef">Defaults</button><button id="bAll">All</button><button id="bNone">None</button></div>
+<div class="row" style="margin-top:8px"><button id="bDef">Trial defaults</button><button id="bWheel">Wheel</button><button id="bBoth">Trial + wheel</button><button id="bNone">None</button></div>
+<h2>Wheel movement-type shares as</h2>
+<select id="tf"><option value="clr">Log-ratios (centred within each epoch)</option><option value="raw">Raw probabilities</option></select>
+<h2>Normalise features</h2>
+<select id="norm"><option value="global">Over all sessions</option><option value="mouse">Within mouse (each mouse's mean removed)</option></select>
+<h2>PCA fitted with</h2>
+<select id="wt"><option value="all">Every session counted once</option><option value="cell">Equal weight per mouse × stage (T1–T5)</option></select>
 <h2>Missing values</h2>
 <select id="nan"><option value="drop">Drop sessions missing a feature</option><option value="mean">Fill with the feature's mean</option></select>
 <h2>Colour and average by</h2>
 <select id="grp">
+<option value="speed_quintile">Learning speed (quintiles) + non-learners</option>
 <option value="speed_tertile">Learning speed (tertiles) + non-learners</option>
 <option value="speed_quartile">Learning speed quartiles (non-learners slowest)</option>
 <option value="group">Learner / non-learner / near-learner</option>
@@ -92,7 +106,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 <div class="stat"><span><b id="sM">–</b>mice</span><span><b id="sS">–</b>sessions</span><span><b id="sF">–</b>input dimensions</span><span><b id="sV">–</b><span id="sVl">variance in the 3 axes</span></span><span id="cvBox" hidden><b id="sCV">–</b><span id="sCVl"></span></span></div>
 <div id="plot3d"></div>
 <div class="plates"><div id="pVar"></div><div id="pLoad"></div></div>
-<p class="note">Sessions: learners from day 1 to their trained date, non-learners their first 40 training days, near-learners all training (401 mice, 9,717 sessions before missing values; not-naive mice excluded). Features are z-scored over sessions; sex is male = 1; lab is one-hot. Each component's sign is set so it increases over training (positive correlation with the fraction of window). Averages: each mouse's sessions are averaged within a bin or day first, then mice are averaged; days with fewer than 10 mice in a group are not drawn. Individual mice are 3-session running means, a random sample, coloured by their group. Psychometric fits are missing on days 1–2, so ticking them drops those days unless missing values are filled.<br><b>LDA</b>: fitted on the sessions of the first N training days (everyone compared on the same days; learners before their trained date), equal weight per class, within-class covariance shrunk 10 % towards the identity. Axes shown are fitted on all those sessions (descriptive). The accuracy above is cross-validated by mouse: 10 folds of mice, each held-out mouse is assigned to the class whose mean is nearest in discriminant space (averaged over its sessions); balanced accuracy, chance = 1 / number of classes. The second plate shows structure correlations (correlation of each feature with the discriminant score), which are easier to read than raw weights when features are correlated. Notebook 6 has the version with a shuffled-label null.<br><b>Mouse identity</b>: classes are the mice (those with ≥ 4 sessions in the window). Each mouse's sessions are split by alternate training days: the model is fitted on even days and identifies the odd-day sessions, and vice versa, assigning each session to the mouse whose mean is nearest using all discriminant axes. Caveat: neighbouring days are similar because learning is gradual, and mice share labs and rigs, so identity here mixes individuality with learning stage and lab; narrow the day window to compare mice at a similar stage.</p>
+<p class="note">Sessions: learners from day 1 to their trained date, non-learners their first 40 training days, near-learners all training (401 mice, 9,717 sessions before missing values; not-naive mice excluded). Features are z-scored over sessions; sex is male = 1; lab is one-hot. Each component's sign is set so it increases over training (positive correlation with the fraction of window). Averages: each mouse's sessions are averaged within a bin or day first, then mice are averaged; days with fewer than 10 mice in a group are not drawn. Individual mice are 3-session running means, a random sample, coloured by their group. Psychometric fits are missing on days 1–2, so ticking them drops those days unless missing values are filled.<br><b>Wheel</b>: every wheel movement labelled with one of 15 types (K = 15 fit on this cohort; numbered by median peak speed) and assigned to the trial epoch its onset falls in — pre-stim (trial start → stimulus), response (stimulus → feedback), post-feedback (feedback → next trial). Per epoch: the share of each type among the epoch's movements, movements per trial, mean movement speed (rad/s); same-day sessions' movements pooled. The 15 shares of an epoch sum to 1, so by default they enter as centred log-ratios (log share − the epoch's mean log share; pseudocount 0.5 movements), which removes that constraint; raw probabilities are the alternative. About 1.6 % of dates miss wheel data or an epoch. The <b>Wheel</b> button with log-ratios, normalised over all sessions and equal weight per mouse × stage reproduces notebook <i>wheel_segmentation/4_session_wheel_pca</i> (which works on single sessions instead of dates). <b>Within mouse</b> removes each mouse's mean of every feature before z-scoring: what is left is how sessions differ within a mouse (learning, day-to-day), not between mice. <b>Equal weight per mouse × stage</b>: each mouse's window is cut in 5 stages, and every mouse × stage cell counts the same in the PCA fit (means, scaling, covariance), so mice with many sessions — slow learners, non-learners — do not set the axes; all sessions are then projected. LDA is always fitted unweighted.<br><b>LDA</b>: fitted on the sessions of the first N training days (everyone compared on the same days; learners before their trained date), equal weight per class, within-class covariance shrunk 10 % towards the identity. Axes shown are fitted on all those sessions (descriptive). The accuracy above is cross-validated by mouse: 10 folds of mice, each held-out mouse is assigned to the class whose mean is nearest in discriminant space (averaged over its sessions); balanced accuracy, chance = 1 / number of classes. The second plate shows structure correlations (correlation of each feature with the discriminant score), which are easier to read than raw weights when features are correlated. Notebook 6 has the version with a shuffled-label null.<br><b>Mouse identity</b>: classes are the mice (those with ≥ 4 sessions in the window). Each mouse's sessions are split by alternate training days: the model is fitted on even days and identifies the odd-day sessions, and vice versa, assigning each session to the mouse whose mean is nearest using all discriminant axes. Caveat: neighbouring days are similar because learning is gradual, and mice share labs and rigs, so identity here mixes individuality with learning stage and lab; narrow the day window to compare mice at a similar stage.</p>
 </section>
 </main>
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
@@ -100,6 +114,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 {
 const PAL={speed_tertile:{fast:'#f89540',medium:'#bf3984',slow:'#5601a4',nonlearner:'#8a8f98'},
  speed_quartile:{Q1:'#f89540',Q2:'#d6556d',Q3:'#8e2c9a',Q4:'#3b0f70'},
+ speed_quintile:{Q1:'#feba2c',Q2:'#ef7e50',Q3:'#cc4778',Q4:'#9613a1',Q5:'#4903a0',nonlearner:'#8a8f98'},
  group:{learner:'#bf3984',nonlearner:'#8a8f98',promoted_near:'#f89540'},
  sex:{F:'#f89540',M:'#5601a4',U:'#8a8f98'},
  thirst_day1:{'day-1 most deprived':'#5601a4','day-1 middle':'#bf3984','day-1 least deprived':'#f89540'}};
@@ -113,19 +128,28 @@ function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;',
 function buildControls(){
   const F=D.features, groups={};
   Object.entries(F).forEach(([k,v])=>{(groups[v.group]=groups[v.group]||[]).push([k,v])});
-  $('feats').innerHTML=Object.entries(groups).map(([g,list])=>`<div class="fg">${esc(g)}</div>`+
-    list.map(([k,v])=>`<label class="ck"><input type="checkbox" id="f_${esc(k)}" data-k="${esc(k)}" ${D.default.includes(k)?'checked':''}> ${esc(v.label)}</label>`).join('')).join('');
+  const box=list=>list.map(([k,v])=>`<label class="ck"><input type="checkbox" id="f_${esc(k)}" data-k="${esc(k)}" data-g="${esc(v.group)}" ${D.default.includes(k)?'checked':''}> ${esc(v.label)}</label>`).join('');
+  const gl=g=>`<span class="gl"><button type="button" class="ga" data-g="${esc(g)}" data-v="1">all</button><button type="button" class="ga" data-g="${esc(g)}" data-v="0">none</button></span>`;
+  $('feats').innerHTML=Object.entries(groups).map(([g,list])=>list.length>8
+    ?`<details><summary class="fg">${esc(g)} <span class="cnt" data-g="${esc(g)}"></span></summary>${gl(g)}${box(list)}</details>`
+    :`<div class="fg">${esc(g)}</div>${box(list)}`).join('');
+  document.querySelectorAll('#feats .ga').forEach(b=>b.onclick=()=>{document.querySelectorAll(`#feats input[data-g="${CSS.escape(b.dataset.g)}"]`).forEach(e=>e.checked=b.dataset.v==='1');schedule()});
   for(let a=0;a<3;a++){$('ax'+a).innerHTML=[1,2,3,4,5,6].map(i=>`<option value="${i-1}" ${i-1===a?'selected':''}>PC${i}</option>`).join('')}
   document.querySelectorAll('#feats input').forEach(e=>e.addEventListener('change',schedule));
-  ['nan','grp','tax','nb','ax0','ax1','ax2','meth','tgt','bt'].forEach(id=>$(id).addEventListener('change',schedule));
+  ['nan','grp','tax','nb','ax0','ax1','ax2','meth','tgt','bt','tf','norm','wt'].forEach(id=>$(id).addEventListener('change',schedule));
   $('nd').addEventListener('input',()=>{$('ndv').textContent=$('nd').value;schedule()});
-  $('meth').addEventListener('change',()=>{$('ldaBox').hidden=$('meth').value!=='lda'});
+  $('meth').addEventListener('change',()=>{const m=$('meth').value;$('ldaBox').hidden=m==='pca';$('tgtBox').hidden=m!=='lda';$('plsNote').hidden=m!=='pls'});
   $('nm').addEventListener('input',()=>{$('nmv').textContent=$('nm').value;schedule()});
-  $('bDef').onclick=()=>{document.querySelectorAll('#feats input').forEach(e=>e.checked=D.default.includes(e.dataset.k));schedule()};
-  $('bAll').onclick=()=>{document.querySelectorAll('#feats input').forEach(e=>e.checked=true);schedule()};
+  const W=new Set(D.wheel_keys||[]), pick=f=>{document.querySelectorAll('#feats input').forEach(e=>e.checked=f(e.dataset.k));schedule()};
+  $('bDef').onclick=()=>pick(k=>D.default.includes(k));
+  $('bWheel').onclick=()=>{$('tf').value='clr';$('norm').value='global';$('wt').value='cell';pick(k=>W.has(k))};
+  $('bBoth').onclick=()=>pick(k=>W.has(k)||D.default.includes(k));
+  $('bWheel').disabled=$('bBoth').disabled=!W.size;
   $('bNone').onclick=()=>{document.querySelectorAll('#feats input').forEach(e=>e.checked=false);schedule()};
 }
-let tmr=null;function schedule(){clearTimeout(tmr);tmr=setTimeout(compute,120)}
+function updCnt(){document.querySelectorAll('#feats .cnt').forEach(s=>{const all=[...document.querySelectorAll(`#feats input[data-g="${CSS.escape(s.dataset.g)}"]`)];
+  s.textContent=`(${all.filter(e=>e.checked).length} of ${all.length})`})}
+let tmr=null;function schedule(){updCnt();$('status').textContent='Computing…';clearTimeout(tmr);tmr=setTimeout(compute,120)}
 
 function jacobi(A){ // symmetric eigen decomposition
   const n=A.length, V=A.map((r,i)=>r.map((_,j)=>i===j?1:0)), a=A.map(r=>r.slice());
@@ -153,23 +177,38 @@ function compute(){
   sel.forEach(k=>{const c=D.features[k].col;
     if(k==='sex'){names.push('sex (male = 1)');X.push(cols.sex.map(v=>v==='M'?1:v==='F'?0:null))}
     else if(k==='lab'){[...new Set(cols.lab)].sort().forEach(l=>{names.push('lab: '+l);X.push(cols.lab.map(v=>v===l?1:0))})}
-    else{names.push(D.features[k].label);X.push(cols[c])}});
+    else{const f=D.features[k], cc=f.share&&$('tf').value==='raw'?f.col_raw:c;
+      names.push(f.share?f.group.split(', ').pop()+' · '+f.label:f.label);X.push(cols[cc])}});
   const p=X.length, mode=$('nan').value;
   let rows=[...Array(N).keys()];
-  if($('meth').value==='lda'){
+  if($('meth').value!=='pca'){
     const nd=+$('nd').value, bt=$('bt').checked, tgt=$('tgt').value;
     rows=rows.filter(i=>cols.day[i]<=nd&&!(bt&&cols.group[i]==='learner'&&cols.day[i]===LASTDAY[cols.subject[i]]));
-    rows=rows.filter(i=>{const y=label(i,tgt);return y!==null});
+    if($('meth').value==='lda')rows=rows.filter(i=>{const y=label(i,tgt);return y!==null});
+    else rows=rows.filter(i=>cols.group[i]==='learner'&&cols.days_to_trained[i]!==null&&cols.days_to_trained[i]>0);
   }
   if(mode==='drop')rows=rows.filter(i=>X.every(col=>col[i]!==null));
-  const mu=X.map(col=>{let s=0,n=0;rows.forEach(i=>{if(col[i]!==null){s+=col[i];n++}});return s/Math.max(n,1)});
+  if(!rows.length){$('status').textContent='No sessions have all the ticked features.';return}
+  // within mouse: remove each mouse's mean of every feature (over the sessions in use)
+  if($('norm').value==='mouse'){
+    for(let j=0;j<p;j++){const col=X[j], s={}, c={};
+      rows.forEach(i=>{if(col[i]!==null){const m=cols.subject[i];s[m]=(s[m]||0)+col[i];c[m]=(c[m]||0)+1}});
+      const out=col.slice();rows.forEach(i=>{if(col[i]!==null)out[i]=col[i]-s[cols.subject[i]]/c[cols.subject[i]]});X[j]=out}
+  }
+  // weights: equal per mouse x stage (PCA only), else 1 per session
+  const isPCA=$('meth').value==='pca', cellW=isPCA&&$('wt').value==='cell';
+  const cellKey=i=>cols.subject[i]+'|'+Math.min(Math.floor(cols.pos_w[i]*5),4), cnt={};
+  if(cellW)rows.forEach(i=>{const k=cellKey(i);cnt[k]=(cnt[k]||0)+1});
+  const wr=rows.map(i=>cellW?1/cnt[cellKey(i)]:1), W=wr.reduce((s,v)=>s+v,0);
+  const mu=X.map(col=>{let s=0,n=0;rows.forEach((i,r)=>{if(col[i]!==null){s+=wr[r]*col[i];n+=wr[r]}});return s/Math.max(n,1e-12)});
   const Z=X.map((col,j)=>rows.map(i=>col[i]===null?mu[j]:col[i]));
-  const sd=Z.map((z,j)=>{let s=0;z.forEach(v=>s+=(v-mu[j])**2);return Math.sqrt(s/Math.max(z.length-1,1))||1});
+  const sd=Z.map((z,j)=>{let s=0;z.forEach((v,r)=>s+=wr[r]*(v-mu[j])**2);return Math.sqrt(s/W)||1});
   Z.forEach((z,j)=>{for(let i=0;i<z.length;i++)z[i]=(z[i]-mu[j])/sd[j]});
   const n=rows.length;
-  if($('meth').value==='lda'){return computeLDA(rows,Z,names)}
+  if($('meth').value==='pls'){return computePLS(rows,Z,names)}
+  if(!isPCA){return computeLDA(rows,Z,names)}
   $('cvBox').hidden=true;$('sVl').textContent='variance in the 3 axes';
-  const C=Z.map(a=>Z.map(b=>{let s=0;for(let i=0;i<n;i++)s+=a[i]*b[i];return s/(n-1)}));
+  const C=Z.map(a=>Z.map(b=>{let s=0;for(let i=0;i<n;i++)s+=wr[i]*a[i]*b[i];return s/W}));
   const {vals,vecs}=jacobi(C), tot=vals.reduce((s,v)=>s+Math.max(v,0),0), K=Math.min(6,p);
   const pos=rows.map(i=>cols.pos_w[i]), pm=pos.reduce((s,v)=>s+v,0)/n;
   const S=[];
@@ -258,6 +297,60 @@ function computeLDA(rows,Z,names){
   // structure correlations
   const sc=[...Array(K).keys()].map(k=>Z.map(z=>{let mx=0,my=0;for(let r=0;r<n;r++){mx+=z[r];my+=S[k][r]}mx/=n;my/=n;let a=0,b=0,c=0;for(let r=0;r<n;r++){a+=(z[r]-mx)*(S[k][r]-my);b+=(z[r]-mx)**2;c+=(S[k][r]-my)**2}return a/Math.sqrt(b*c||1)}));
   drawLoad(sc,names,[...Array(K).keys()],null,null,'LD','Structure correlations: feature vs discriminant score (+ = towards '+classes[0]+')');
+}
+// PLS1 (NIPALS) on columns Z (p x n), rows idx, target y (centred inside); returns weights, x-loadings, y-loadings
+function fitPLS(Z,y,idx,K){
+  const p=Z.length, n=idx.length;
+  let ym=0;idx.forEach(r=>ym+=y[r]);ym/=n;
+  const X=Z.map(z=>{const a=new Float64Array(n);let m=0;idx.forEach((r,t)=>{a[t]=z[r];m+=z[r]});m/=n;for(let t=0;t<n;t++)a[t]-=m;a.mean=m;return a});
+  const xm=X.map(a=>a.mean), yy=new Float64Array(n);idx.forEach((r,t)=>yy[t]=y[r]-ym);
+  const W=[],P=[],q=[],yv=[];let ss=0;for(let t=0;t<n;t++)ss+=yy[t]*yy[t];
+  for(let k=0;k<K;k++){
+    const w=X.map(a=>{let s=0;for(let t=0;t<n;t++)s+=a[t]*yy[t];return s});
+    const nw=Math.sqrt(w.reduce((s,v)=>s+v*v,0))||1;for(let j=0;j<p;j++)w[j]/=nw;
+    const tt=new Float64Array(n);for(let j=0;j<p;j++){const a=X[j],wj=w[j];for(let t=0;t<n;t++)tt[t]+=a[t]*wj}
+    let t2=0;for(let t=0;t<n;t++)t2+=tt[t]*tt[t];if(t2<1e-12)break;
+    const pk=X.map(a=>{let s=0;for(let t=0;t<n;t++)s+=a[t]*tt[t];return s/t2});
+    let qk=0;for(let t=0;t<n;t++)qk+=yy[t]*tt[t];qk/=t2;
+    for(let j=0;j<p;j++){const a=X[j],pj=pk[j];for(let t=0;t<n;t++)a[t]-=tt[t]*pj}
+    for(let t=0;t<n;t++)yy[t]-=qk*tt[t];
+    W.push(w);P.push(pk);q.push(qk);yv.push(qk*qk*t2/ss);
+  }
+  // prediction for any row r: deflate its centred feature vector component by component
+  const predict=r=>{const x=Z.map((z,j)=>z[r]-xm[j]);let yh=ym;
+    for(let k=0;k<W.length;k++){let t=0;for(let j=0;j<p;j++)t+=x[j]*W[k][j];yh+=q[k]*t;for(let j=0;j<p;j++)x[j]-=t*P[k][j]}return yh};
+  const scores=r=>{const x=Z.map((z,j)=>z[r]-xm[j]), out=[];
+    for(let k=0;k<W.length;k++){let t=0;for(let j=0;j<p;j++)t+=x[j]*W[k][j];out.push(t);for(let j=0;j<p;j++)x[j]-=t*P[k][j]}return out};
+  return {W,P,q,yv,predict,scores,K:W.length};
+}
+function spearman(a,b){const rk=v=>{const o=v.map((x,i)=>[x,i]).sort((x,y)=>x[0]-y[0]),r=new Array(v.length);
+  for(let i=0;i<o.length;){let j=i;while(j+1<o.length&&o[j+1][0]===o[i][0])j++;for(let k=i;k<=j;k++)r[o[k][1]]=(i+j)/2;i=j+1}return r};
+  const x=rk(a),y=rk(b),n=x.length,mx=x.reduce((s,v)=>s+v,0)/n,my=y.reduce((s,v)=>s+v,0)/n;let c=0,sx=0,sy=0;
+  for(let i=0;i<n;i++){c+=(x[i]-mx)*(y[i]-my);sx+=(x[i]-mx)**2;sy+=(y[i]-my)**2}return c/Math.sqrt(sx*sy||1)}
+function computePLS(rows,Z,names){
+  const n=rows.length, y=rows.map(i=>Math.log(cols.days_to_trained[i])), all=[...Array(n).keys()];
+  if(n<20){$('status').textContent='Too few learner sessions in this window.';return}
+  const K=Math.min(3,Z.length), fit=fitPLS(Z,y,all,K);
+  // orient every component so + = slower learning
+  const S=[...Array(fit.K).keys()].map(k=>{const sc=new Float64Array(n);all.forEach(r=>sc[r]=fit.scores(r)[k]);return sc});
+  S.forEach((sc,k)=>{if(fit.q[k]<0){for(let r=0;r<n;r++)sc[r]=-sc[r];fit.W[k]=fit.W[k].map(v=>-v)}});
+  // cross-validated by mouse: 10 folds of mice, 2 components, prediction averaged over each held-out mouse's sessions
+  const mice=[...new Set(rows.map(i=>cols.subject[i]))];let seed=11;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+  for(let i=mice.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[mice[i],mice[j]]=[mice[j],mice[i]]}
+  const fold={};mice.forEach((m,k)=>fold[m]=k%10);const pr={},tr={},cn={};
+  for(let f=0;f<10;f++){const trn=all.filter(r=>fold[cols.subject[rows[r]]]!==f), te=all.filter(r=>fold[cols.subject[rows[r]]]===f);
+    if(!te.length||trn.length<10)continue;const md=fitPLS(Z,y,trn,Math.min(2,Z.length));
+    te.forEach(r=>{const m=cols.subject[rows[r]];pr[m]=(pr[m]||0)+md.predict(r);cn[m]=(cn[m]||0)+1;tr[m]=y[r]})}
+  const ms=Object.keys(pr), rho=spearman(ms.map(m=>pr[m]/cn[m]),ms.map(m=>tr[m]));
+  $('cvBox').hidden=false;$('sCV').textContent=rho.toFixed(2);$('sCVl').textContent=`Spearman, predicted vs true log training days (2 components, cross-validated by mouse, ${ms.length} learners)`;
+  $('sM').textContent=mice.length;$('sS').textContent=n.toLocaleString();$('sF').textContent=Z.length;
+  const tot=1;$('sV').textContent=(fit.yv.reduce((s,v)=>s+v,0)*100).toFixed(0)+' %';$('sVl').textContent='of log learning-speed variance fitted (in-sample)';
+  for(let a=0;a<3;a++){[...$('ax'+a).options].forEach(o=>o.disabled=+o.value>=fit.K)}
+  const ax=[0,1,2].map(a=>Math.min(+$('ax'+a).value,fit.K-1)), g=$('grp').value;
+  if(fit.K>=3)draw3d(rows,S,ax,fit.yv,tot,'PLS');
+  else{const yl=rows.map(i=>cols[g][i]);draw2d(rows,S,fit.K,g,yl,[...new Set(yl)].filter(v=>v!=='unknown').sort())}
+  drawVar(fit.yv,tot,[...Array(fit.K).keys()],'PLS','Learning-speed variance fitted per component (in-sample)');
+  drawLoad(fit.W,names,[...Array(fit.K).keys()],null,null,'PLS','PLS weights (+ = goes with slower learning)');
 }
 function identity(rows,Z,names,y,classes,S,fit){
   // 2-fold by alternate training days within every mouse: fit on even days, identify odd-day sessions, and vice versa.

@@ -23,7 +23,7 @@ if str(_COHORT) not in sys.path:
 import cohort as co                       # noqa: E402  mouse / session selection (representation_learning/learning_cohort)
 
 GROUP_ORDER = ['fast', 'medium', 'slow', 'nonlearner']
-EXT_S = 0.2           # s; trial elongation above this = a real extension of the quiescence period
+EXT_S = 0.2           # s; trial elongation above this = an elongated trial (the mouse moved, the still period restarted)
 
 
 def _history_by_date(T):

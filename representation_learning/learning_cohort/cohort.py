@@ -531,6 +531,10 @@ def mouse_table(Q=None):
     M['flag_gap'] = M.n_gaps_upto > 0
     M['flag_alyx_mismatch'] = M.alyx_delta_days.abs() > 0
     M['flag_too_short'] = ~M.learner & ~M.nonlearner
+    # incomplete learning curve (decided with Ines, 2026-12-06; exclude from every learning analysis): the curve does not
+    # start at the beginning of training = not naive at the first recorded training session (PL034-37). Training dates
+    # or sessions without trial data are fine (flag_missing is mostly an empty second session on a date that has data).
+    M['flag_incomplete_curve'] = M.flag_not_naive
     return M
 
 

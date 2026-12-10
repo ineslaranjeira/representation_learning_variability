@@ -34,8 +34,8 @@ FEATURES = {
     'frac_nogo':       ('frac_nogo', 'no-go fraction', 'trial'),
     'log_rt':          ('log_rt', 'median reaction time (log)', 'timing'),
     'frac_fast_rt':    ('frac_fast_rt', 'share of fast-mode RTs (< 1 s)', 'timing'),
-    'frac_extended':   ('frac_extended', 'quiescence extended (fraction of trials)', 'timing'),
-    'log_ext':         ('log_ext', 'extension length (log)', 'timing'),
+    'frac_extended':   ('frac_extended', 'elongated trials (fraction; stimulus delayed > 0.2 s by movement)', 'timing'),
+    'log_ext':         ('log_ext', 'trial elongation, elongated trials (log)', 'timing'),
     'abs_bias':        ('abs_bias', '|bias| (IBL 3-day fit)', 'psychometric'),
     'threshold':       ('threshold', 'threshold (IBL 3-day fit)', 'psychometric'),
     'lapse':           ('lapse', 'lapse rate (IBL 3-day fit)', 'psychometric'),
@@ -113,9 +113,36 @@ def design(T, names, nan='drop'):
     return Z.to_numpy(float), X.index, cols
 
 
-def export_for_app(path):
+def _wheel_for_app(T, out, cols):
+    """Wheel-movement features per mouse x training date (wheel_segmentation/wheel_cohort.py; same-day sessions'
+    counts summed): for each trial epoch the centred log-ratio AND the raw probability of each of the 15 movement types
+    (the page switches between them), movements per trial and mean speed. Added as feature groups 'wheel · ...'."""
+    sys.path.insert(0, str(HERE.parent / 'wheel_segmentation'))
+    import wheel_cohort as wc
+    S = wc.session_summary()[['eid', 'mouse', 'day']]
+    E = wc.epoch_counts().merge(S, on='eid')
+    F = wc.epoch_features(E, ['mouse', 'day']).reset_index().rename(columns={'mouse': 'subject'})
+    W = T[['subject', 'day']].merge(F, on=['subject', 'day'], how='left')
+    epn = {'pre': 'pre-stim', 'resp': 'response', 'post': 'post-feedback'}
+    r = lambda s: [None if pd.isna(x) else round(float(x), 3) for x in s]
+    for e, en in epn.items():
+        for c in range(wc.K_FINAL):
+            k = f'wh_{e}_{c}'
+            out['features'][k] = {'col': f'clr_{e}_{c}', 'col_raw': f'p_{e}_{c}', 'label': f'{c}: {wc.TYPE_NAMES[c]}',
+                                  'group': f'wheel · movement types, {en}', 'share': True}
+            cols[f'clr_{e}_{c}'] = r(W[f'clr_{e}_{c}']); cols[f'p_{e}_{c}'] = r(W[f'p_{e}_{c}'])
+    for e, en in epn.items():
+        for v, lab in (('rate', 'movements per trial'), ('speed', 'mean movement speed')):
+            k = f'wh_{v}_{e}'
+            out['features'][k] = {'col': f'{v}_{e}', 'label': f'{lab}, {en}', 'group': 'wheel · movements per trial and speed'}
+            cols[f'{v}_{e}'] = r(W[f'{v}_{e}'])
+    out['wheel_keys'] = [k for k in out['features'] if k.startswith('wh_')]
+
+
+def export_for_app(path, wheel=True):
     """Columnar JSON of the session table for the interactive PCA page (figures/pca_app/): every feature + metadata,
-    rounded; categorical features as strings; plus per-mouse day-1 % reference tertile for grouping."""
+    rounded; categorical features as strings; plus per-mouse day-1 % reference tertile for grouping. wheel=True adds
+    the wheel-movement features (_wheel_for_app)."""
     import json
     T = session_table()
     first = T[T.day == T.groupby('subject').day.transform('min')].set_index('subject').pct_reference
@@ -128,8 +155,14 @@ def export_for_app(path):
     for c in num + ['pos_w', 'days_to_trained']:
         cols[c] = [None if pd.isna(x) else round(float(x), 4) for x in T[c]]
     cols['day'] = T.day.astype(int).tolist()
-    for c in ['subject', 'sex', 'lab', 'group', 'speed_tertile', 'speed_quartile', 'thirst_day1']:
+    # learning-speed quintiles among learners (Q1 = fastest) + non-learners
+    L = T[T.group == 'learner'].groupby('subject').days_to_trained.first()
+    q5 = pd.qcut(L.rank(method='first'), 5, labels=[f'Q{i}' for i in range(1, 6)]).astype(str)
+    T['speed_quintile'] = T.subject.map(q5).where(T.group != 'nonlearner', 'nonlearner')
+    for c in ['subject', 'sex', 'lab', 'group', 'speed_tertile', 'speed_quartile', 'speed_quintile', 'thirst_day1']:
         cols[c] = T[c].fillna('unknown').astype(str).tolist()
+    if wheel:
+        _wheel_for_app(T, out, cols)
     out['cols'] = cols
     with open(path, 'w') as f:
         json.dump(out, f, separators=(',', ':'))
