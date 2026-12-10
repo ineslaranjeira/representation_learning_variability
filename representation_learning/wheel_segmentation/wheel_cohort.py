@@ -50,14 +50,15 @@ import wheel_stream as wst                # noqa: E402
 QC_EXCLUDE = ['_task_wheel_integrity']
 QC_FLAG = ['_task_trial_length', '_task_reward_volumes']
 QC_FAIL_BINS = (0.9, 0.5)                 # = passing on < 90 % of trials
-OUT_DIR = co.OUT / 'wheel' / 'segmentation'
-FIG_DIR = HERE / 'figures' / 'k_selection_cohort'      # original 102-mouse figures: figures/k_selection
+import wheel_segmentation as _wseg      # noqa: E402  detector version (WHEEL_DETECTOR): own output / figure folders
+OUT_DIR = co.OUT / 'wheel' / f'segmentation{_wseg.SUFFIX}'
+FIG_DIR = HERE / 'figures' / f'k_selection_cohort{_wseg.SUFFIX}'      # original 102-mouse figures: figures/k_selection
 K_FINAL = 15                              # chosen 2026-12-04 from the K-selection results
 
 
 def qc_table():
     S = wst.sessions()
-    log = pd.read_parquet(wst.W / 'log.pqt').drop_duplicates('eid', keep='last').set_index('eid').status
+    log = pd.read_parquet(wst.LOG if wst.LOG.exists() else wst.W / 'log.pqt').drop_duplicates('eid', keep='last').set_index('eid').status
     S['status'] = S.eid.map(log).fillna('not run')
     Q = pd.read_parquet(co.OUT / 'session_qc.pqt').drop_duplicates('eid').set_index('eid')
     q = Q.reindex(S.eid)
@@ -150,6 +151,20 @@ TYPE_NAMES_OLD = {0: 'slow small push', 1: 'small push-return', 2: 'small push',
 TYPE_MEAN_SPEED = [0.53, 0.67, 0.88, 0.93, 1.32, 0.84, 1.11, 1.07, 1.11, 1.44, 1.29, 1.19, 1.87, 1.68, 2.35]  # rad/s
 TYPE_REVERSALS = [0.01, 1.03, 0.06, 0.46, 0.04, 3.32, 1.12, 1.42, 1.72, 0.63, 2.72, 6.25, 1.15, 3.23, 5.22]     # mean
 HUE_SMOOTH, HUE_JITTERY, REV_CUT = 180, 75, 2.0   # cut = the 'jittery' cut of the names
+if _wseg.DETECTOR == '2count':
+    # finer detector (2 counts; its own K = 15 fit, segmentation_2count): same naming cuts and colour rule, values from
+    # its fit pool (median over members of the mean |velocity| of the padded shape, mean reversals, median duration)
+    TYPE_NAMES = {0: 'slow short smooth monotonic 1', 1: 'slow long jittery non-monotonic 1',
+                  2: 'slow short smooth monotonic 2', 3: 'slow long jittery non-monotonic 2',
+                  4: 'slow short smooth non-monotonic', 5: 'slow long smooth monotonic',
+                  6: 'slow long jittery non-monotonic 3', 7: 'slow long smooth non-monotonic 1',
+                  8: 'slow long jittery non-monotonic 4', 9: 'slow long jittery non-monotonic 5',
+                  10: 'slow long smooth non-monotonic 2', 11: 'slow long jittery non-monotonic 6',
+                  12: 'slow long jittery non-monotonic 7', 13: 'slow long jittery non-monotonic 8',
+                  14: 'fast long jittery non-monotonic'}
+    TYPE_NAMES_OLD = {}
+    TYPE_MEAN_SPEED = [0.21, 0.29, 0.37, 0.58, 0.73, 0.92, 0.57, 0.95, 0.65, 0.66, 1.19, 1.15, 1.12, 1.01, 1.72]
+    TYPE_REVERSALS = [0.27, 2.08, 0.74, 2.82, 1.04, 0.41, 2.03, 1.45, 7.17, 4.62, 1.27, 2.37, 3.36, 8.1, 5.73]
 
 
 def _oklch_to_hex(L, C, h):
@@ -195,7 +210,7 @@ def _summary_one(mouse, eid, k=K_FINAL):
         return None
     d = pd.read_parquet(f)
     row = dict(eid=eid, n_moves_all=len(d))
-    ms = wst.W / 'mean_speed' / f'{eid}.pqt'
+    ms = wst.MS / f'{eid}.pqt'
     if len(d) and ms.exists():
         d = d.merge(pd.read_parquet(ms)[['movement', 'mean_speed']], on='movement', how='left')
     else:
@@ -266,7 +281,7 @@ def _epoch_one(mouse, eid, windows, k=K_FINAL):
     if not f.exists():
         return []
     d = pd.read_parquet(f)
-    ms = wst.W / 'mean_speed' / f'{eid}.pqt'
+    ms = wst.MS / f'{eid}.pqt'
     d = d.merge(pd.read_parquet(ms)[['movement', 'mean_speed']], on='movement', how='left') if ms.exists() and len(d) \
         else d.assign(mean_speed=np.nan)
     n_tr = int(d.trial.max()) + 1 if len(d) else 0
@@ -504,7 +519,7 @@ def _params_one(mouse, eid):
     travel = np.abs(S).sum(1) * dt
     net = np.abs(S.sum(1) * dt)
     rev = np.array([wseg.wmc.reversals(a) for a in S])
-    ms = wst.W / 'mean_speed' / f'{eid}.pqt'
+    ms = wst.MS / f'{eid}.pqt'
     msp = lab[['movement']].merge(pd.read_parquet(ms)[['movement', 'mean_speed']], on='movement', how='left').mean_speed if ms.exists() else pd.Series(np.nan)
     on, off = lab.onset.to_numpy(), lab.offset.to_numpy()
     o = np.argsort(on); on, off = on[o], off[o]

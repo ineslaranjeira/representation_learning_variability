@@ -32,6 +32,8 @@ def task_constants(overwrite=False):
     f = ms.OUT / 'task_constants.json'
     if f.exists() and not overwrite:
         return json.load(open(f))
+    if ms.SUFFIX and (ms.OUT_8 / 'task_constants.json').exists():      # task-level: the same for every detector version
+        return json.load(open(ms.OUT_8 / 'task_constants.json'))
     Th = ms.session_theta()
     q, disp, post = [], [], []
     for r in Th.itertuples():

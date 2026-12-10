@@ -54,8 +54,15 @@ OUT_DIR = ws.TRAIN_DIR / 'wheel_segmentation'
 # 'alyx' uses the stored intervals (and the prototype's shape cache).
 INTERVALS = 'fixed'
 ENC_RES_X1 = 1024
-MOVES_FIXED = OUT_DIR / 'intervals_fixed'
-SHAPES_DIR = OUT_DIR / 'shapes' if INTERVALS == 'fixed' else ws.TRAIN_DIR / 'wheel_learning_shapes'
+# Detector version (environment variable WHEEL_DETECTOR, so joblib workers inherit it): '8count' = the original
+# segmentation (8 counts within 200 ms, onset 1.5 counts); '2count' = the finer detector (2 / 1 counts,
+# 9_finer_detection_preview). Each version writes to its own folders (suffix '' for 8count, '_2count' otherwise).
+DETECTORS = {'8count': (8, 1.5), '2count': (2, 1)}       # (pos_thresh, pos_thresh_onset) in X1 encoder counts
+DETECTOR = os.environ.get('WHEEL_DETECTOR', '8count')
+assert DETECTOR in DETECTORS, f'WHEEL_DETECTOR must be one of {list(DETECTORS)}'
+SUFFIX = '' if DETECTOR == '8count' else f'_{DETECTOR}'
+MOVES_FIXED = OUT_DIR / f'intervals_fixed{SUFFIX}'
+SHAPES_DIR = OUT_DIR / f'shapes{SUFFIX}' if INTERVALS == 'fixed' else ws.TRAIN_DIR / 'wheel_learning_shapes'
 LEARNING_FILE = REPO / 'paper-individuality' / 'learning_prediction' / 'training_time_05-05-2026'
 
 N_STAGES = 5
@@ -119,9 +126,9 @@ def _fetch_retry(mouse, eid, tries=6):
 
 
 def movement_thresholds():
-    """(pos_thresh, pos_thresh_onset) in rad: IBL's 8 / 1.5 encoder counts at X1 resolution."""
+    """(pos_thresh, pos_thresh_onset) in rad: the DETECTOR's encoder counts at X1 resolution (IBL's 8 / 1.5 by default)."""
     import brainbox.behavior.wheel as wh
-    return tuple(wh.cm_to_rad(wh.samples_to_cm(np.array([8, 1.5]), resolution=ENC_RES_X1)))
+    return tuple(wh.cm_to_rad(wh.samples_to_cm(np.array(DETECTORS[DETECTOR]), resolution=ENC_RES_X1)))
 
 
 def fixed_intervals(mouse, eid, overwrite=False):

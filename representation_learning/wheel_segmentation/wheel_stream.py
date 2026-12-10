@@ -8,12 +8,12 @@ their trained date, non-learners their first 40 training dates, promoted near-le
     2. fixed-threshold movement intervals + movement shapes                (wheel_segmentation.cache_one)
     3. labels with the existing K = 15 model                               (wheel_segmentation.label_session; skipped
                                                                             with --no-labels: the model is refitted first)
-    4. per-movement mean speed and per-session epoch times                 -> OUT/wheel/{mean_speed,epoch_times}/
+    4. per-movement mean speed and per-session epoch times                 -> OUT/wheel/{mean_speed<SUFFIX>,epoch_times}/
     5. for sessions that were NOT already on disk: delete the design matrix (~7 MB) and the raw wheel files ONE
        downloaded (~7 MB); the trials file, intervals, shapes and labels stay (~1.4 MB per session).
 
 Sessions of the original 102-mouse cohort are already processed and are skipped unless something is missing.
-Progress: OUT/wheel/log.pqt (one row per session, appended per batch).
+Progress: OUT/wheel/log<SUFFIX>.pqt (one row per session, appended per batch).
 
     python wheel_stream.py [--n-jobs 12] [--limit N] [--no-labels]
 """
@@ -36,6 +36,8 @@ import wheel_segmentation as wseg         # noqa: E402
 
 W = co.OUT / 'wheel'
 K = 15
+MS = W / f'mean_speed{wseg.SUFFIX}'        # per-movement mean speed of this detector version (epoch_times are shared)
+LOG = W / f'log{wseg.SUFFIX}.pqt'
 
 
 def sessions():
@@ -57,7 +59,7 @@ LABELS = True
 
 def _done(mouse, eid):
     return ((not LABELS or (wseg.LABEL_DIR / f'labels_{eid}_{mouse}.pqt').exists()) and wseg.has_shapes(mouse, eid)
-            and (W / 'mean_speed' / f'{eid}.pqt').exists() and (W / 'epoch_times' / f'{eid}.pqt').exists())
+            and (MS / f'{eid}.pqt').exists() and (W / 'epoch_times' / f'{eid}.pqt').exists())
 
 
 def _raw_wheel_files(eid):
@@ -121,9 +123,9 @@ def process_one(mouse, eid, models, labels=True):
             if not r.startswith(('ok', 'cached')):
                 return dict(row, status=f'labels: {r}'[:200], seconds=time.time() - t0)
         ms = wseg._mean_speed_one(mouse, eid)
-        (W / 'mean_speed').mkdir(parents=True, exist_ok=True)
+        MS.mkdir(parents=True, exist_ok=True)
         (ms if ms is not None else pd.DataFrame(columns=['eid', 'movement', 'mean_speed'])).to_parquet(
-            W / 'mean_speed' / f'{eid}.pqt')
+            MS / f'{eid}.pqt')
         et = wseg._epoch_times_one(mouse, eid)
         (W / 'epoch_times').mkdir(parents=True, exist_ok=True)
         pd.DataFrame([et] if et else []).to_parquet(W / 'epoch_times' / f'{eid}.pqt')
@@ -154,7 +156,7 @@ def run(n_jobs=12, limit=None, labels=True, log_every=50):
     print(f'{len(S)} sessions in the cohort, {len(todo)} to process', flush=True)
     models = {K: wseg.load_model(K)} if labels else {}
     W.mkdir(parents=True, exist_ok=True)
-    logf = W / 'log.pqt'
+    logf = LOG
     t, buf, n = time.time(), [], 0
     gen = Parallel(n_jobs=n_jobs, return_as='generator_unordered')(
         delayed(process_one)(m, e, models, labels) for m, e in zip(todo.mouse, todo.eid))
@@ -173,7 +175,7 @@ def run(n_jobs=12, limit=None, labels=True, log_every=50):
 
 
 def load_mean_speeds():
-    return pd.concat([pd.read_parquet(f) for f in (W / 'mean_speed').glob('*.pqt')], ignore_index=True)
+    return pd.concat([pd.read_parquet(f) for f in MS.glob('*.pqt')], ignore_index=True)
 
 
 def load_epoch_times():

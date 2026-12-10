@@ -57,7 +57,12 @@ TILT = ['speed', 'length', 'monotonic']       # matched by tilting the movement 
 FEAT = {'speed': 'log_mean_speed', 'length': 'log_duration', 'monotonic': 'mono'}
 
 
-OUT = wc.OUT_DIR.parent / 'simulation'          # data/training/learning_cohort/wheel/simulation
+import wheel_segmentation as _wseg     # noqa: E402
+# detector version (WHEEL_DETECTOR, see wheel_segmentation): the 2-count version caches in simulation_2count; it takes
+# the session axes (PC2, PLS1, LD1, learning speed) from the current (8-count) version, so both share the same axes
+SUFFIX = _wseg.SUFFIX
+OUT_8 = wc.OUT_DIR.parent / 'simulation'        # data/training/learning_cohort/wheel/simulation
+OUT = wc.OUT_DIR.parent / f'simulation{SUFFIX}'
 
 
 def _paths():
@@ -67,8 +72,12 @@ def _paths():
 
 def _lib_one(mouse, eid, order):
     import wheel_segmentation as wseg
-    lab = wc.session_labels(mouse, eid)
     S = np.load(wseg._paths(mouse, eid)[0])
+    if (wc.LABEL_DIR / f'labels_{eid}_{mouse}.pqt').exists():
+        lab = wc.session_labels(mouse, eid)
+    else:                                   # unlabelled detector version: the same table from the shapes, no type
+        info = pd.read_parquet(wseg._paths(mouse, eid)[1])
+        lab = info.assign(artefact=(info.peak >= wseg.MAX_PEAK).to_numpy(), direction=wseg.direction(S) if len(S) else [], c15=-1)
     if len(S) != len(lab):
         return None
     keep = (~lab.artefact & (lab.trial >= 0)).to_numpy()
@@ -127,6 +136,11 @@ def session_theta(overwrite=False):
                          speed=g.log_mean_speed.mean(), length=g.log_duration.mean(), monotonic=g.mono.mean(),
                          p_dir=(g.direction > 0).mean(), dir_bias=abs((g.direction > 0).mean() - .5)))
     Th = pd.DataFrame(rows)
+    if SUFFIX:                              # axes from the current version (same sessions and mice)
+        A = pd.read_parquet(OUT_8 / 'sampler_theta.pqt')[['eid', 'PC2', 'days_to_trained', 'group', 'lab', 'speed_group', 'LD1', 'PLS1']]
+        Th = Th.merge(A, on='eid')
+        Th.to_parquet(ft)
+        return Th
     T, _ = wc.session_pcs()
     T = T[~T.not_naive & (T.order == 1)][['eid', 'PC2', 'days_to_trained', 'group', 'lab', 'speed_group']]
     Th = Th.merge(T, on='eid')
