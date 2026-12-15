@@ -23,7 +23,7 @@ import pandas as pd
 from joblib import Parallel, delayed
 
 HERE = pathlib.Path(__file__).resolve().parent
-PI = HERE.parent / 'paper-individuality'
+PI = HERE.parents[1] / 'paper-individuality'
 TRIALS_DIR = PI / 'data' / 'training' / 'training_data'
 OUT_DIR = PI / 'data' / 'training' / 'training_wheel_200Hz'
 

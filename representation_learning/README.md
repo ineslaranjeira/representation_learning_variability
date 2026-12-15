@@ -6,13 +6,16 @@ slow value/policy update over states it already represents), or learning *which 
 
 ## Where things stand (October 2026)
 
+Notebooks 0–1 now live in `learning_simulation/`; 2–4 are archived in `archive/representation_learning_v0/` (frozen, superseded by the
+learning-cohort folders below; paths fixed so they still run).
+
 | notebook | what it does | main result |
 |---|---|---|
-| `0_toy_known_states` | actor-critic agent that is *given* the task states (M1) on a toy task (`toy_task.py`) | learns in ~100 trials, ~100× faster than mice (median ~9,600 training trials). A small learning rate could close the gap, so trial counts alone can't decide between the two accounts |
-| `1_toy_wheel_threshold` | the same agent must respond with the wheel | bad movement execution costs time, not trials; the motor side doesn't explain slow learning in the toy |
-| `2_epoch_structure_wheel` | do mice learn *where* in the trial to keep still? (wheel, training sessions) | no selective stillness: violations rise over training while free movement stays flat. The trial start is not signalled, so the only usable clock is time since feedback. Learning-speed groups barely differ |
-| `3_choice_strategy` | per-session choice model: stimulus, bias, win-stay / lose-shift | fast and slow learners differ in **when** the stimulus starts to drive choices (onset median 4 vs 13 sessions); most variation in learning speed sits before that onset |
-| `4_onset_predictors` | what, in sessions 1–2, predicts that onset | not the debiasing experience loop; **hidden stimulus effects** do (RT depends on contrast, errors are slower) — the stimulus registers before choices follow it |
+| `learning_simulation/0_toy_known_states` | actor-critic agent that is *given* the task states (M1) on a toy task (`toy_task.py`) | learns in ~100 trials, ~100× faster than mice (median ~9,600 training trials). A small learning rate could close the gap, so trial counts alone can't decide between the two accounts |
+| `learning_simulation/1_toy_wheel_threshold` | the same agent must respond with the wheel | bad movement execution costs time, not trials; the motor side doesn't explain slow learning in the toy |
+| `archive/representation_learning_v0/2_epoch_structure_wheel` | do mice learn *where* in the trial to keep still? (wheel, training sessions) | no selective stillness: violations rise over training while free movement stays flat. The trial start is not signalled, so the only usable clock is time since feedback. Learning-speed groups barely differ |
+| `archive/representation_learning_v0/3_choice_strategy` | per-session choice model: stimulus, bias, win-stay / lose-shift | fast and slow learners differ in **when** the stimulus starts to drive choices (onset median 4 vs 13 sessions); most variation in learning speed sits before that onset |
+| `archive/representation_learning_v0/4_onset_predictors` | what, in sessions 1–2, predicts that onset | not the debiasing experience loop; **hidden stimulus effects** do (RT depends on contrast, errors are slower) — the stimulus registers before choices follow it |
 
 The modelling sketch has three agents with the same learning rule and different state
 representations: **M0** (no structure: all no-stimulus time is one state), **M1** (known structure:
@@ -111,13 +114,13 @@ session 13 (7/19 each). ZFM-08551 and the 2018 Dat-Cre mice have no photometry.
   fine in most sessions; focus failures are the main loss (`dopamine/0_data_availability.ipynb`).
 - Not yet checked: signal quality in training sessions (the pose-QC table covers biased/ephys only),
   whether the signal spans the whole session, and the behavioural onset of stimulus use in these
-  mice (from their trial tables, as `choice_strategy.py`).
+  mice (from their trial tables, as `archive/representation_learning_v0/choice_strategy.py`).
 
 ## Next steps
 
 1. Load one complete VTA mouse (e.g. ZFM-08828): continuous signal + wheel + trials for a few early
    and late training sessions, check signal quality and alignment.
-2. Compute stimulus-use onset (`choice_strategy.py` / `onset_predictors.py`) for the DA mice, to place
+2. Compute stimulus-use onset (`archive/representation_learning_v0/choice_strategy.py` / `onset_predictors.py`) for the DA mice, to place
    each session relative to onset.
 3. Test 1 (same movement, two contexts) on VTA mice, before and after onset.
 4. Simulate what M0/M1/M2 predict for the three DA read-outs with the toy agents, before fitting.
@@ -129,8 +132,7 @@ redone here).
 
 | folder / file | question | notebooks |
 |---|---|---|
-| top level `0_`–`4_` | toy agents; epoch structure, choice strategy and stimulus-onset predictors during training | `0_toy_known_states` … `4_onset_predictors` |
-| `dataset_overview.ipynb` | which mice / training sessions / labs exist (102 mice, 1923 sessions) | — |
+| `learning_simulation/` | learning agents. Toy actor-critic on a sketch of the task (`toy_task.py`: M0 / M1 / M2 state representations, given states, wheel threshold); actor-critic agent with eligibility traces on top of `movement_simulation`'s sampler and task, perceiving only stimulus + time since feedback (`learner_sim.py`, imports `movement_sampler` / `task_sim` from `../movement_simulation`) | `0_toy_known_states`, `1_toy_wheel_threshold`, `2_learning_example` (one example at within-trial resolution), `3_mu_long_learning` (only the between-bout pause varied: sessions to criterion and exposure vs efficiency) |
 | `dopamine/` | DA photometry during training | `0_data_availability`, `1_learning_progress` |
 | `wheel_prototyping/` | (frozen) exploration of wheel-movement segmentations: primitives, proficient shapes, state definitions, learning-curve prototypes on 8–16 mice | `1_`–`12_` |
 | `movement_simulation/` | task-agnostic day-1 movement statistics (how often / fast / long / monotonic) vs PC2, learning speed and LD1 (`0`, uses `wheel_cohort.movement_params`); open-loop streams of naive wheel movements with the statistics of real day-1 mice, no task: pauses (bimodal: inside / between bouts) + real movements from the day-1 library reweighted (exponential tilting) to a target speed / length / monotonicity; THETA set per mouse, along session-1 PC2 or learning speed, or one component at a time; validation against each mouse | `0_naive_movement_statistics`, `1_movement_sampler` (`movement_sampler.py`), `2_task_reward_rate` (the training task run on the open-loop streams: reward rate along the four parameters, PC2 and learning speed; `task_sim.py`) |
@@ -145,6 +147,7 @@ redone here).
 | `timings/` | trial timings on the learning cohort: distributions over learning by learning speed (reaction / response / movement time, elongation; RT modes), and their change within the first training session at trial resolution (who speeds up, and whether the drop predicts learning speed) | `1_timing_distributions` (moved from `learning_overview/4_`), `2_first_session_timing_change`, `3_first_session_wheel_and_performance` (first-trial elongation artefact, wheel traces of session 1, RT next to no-go / accuracy / reward rate) (`first_session_timings.py`) |
 | `perseveration_and_bias/` | errors, choice history and side bias on the learning cohort: perseveration vs a memoryless chance model (win-stay, overall repeats, repeat vs non-repeat errors), error anatomy (Shapley: stimulus use / bias / history; errors left by weak stimulus use = chance errors), side bias (strength, stability, rig vs mouse, LD1, learning speed), bias drift vs learning, biased periods (duration, count, reversals), reaction times and licking around error types (chance / bias / perseveration / block prior, trial-level shares) | `1_perseveration_vs_chance`, `2_error_anatomy`, `3_side_bias`, `4_bias_drift_and_learning`, `5_bias_periods`, `6_error_type_rt`, `7_error_type_licking` (`bias.py`, `error_types.py`, `error_licking.py`); `luck/`: first training sessions trial by trial — the task's side rule (repeat / stale / fresh draws: only ~22 % of day-1 stimuli are random), within-session learning on day 1 (procedure vs stimulus), luck on the random draws vs later behaviour and learning speed: `luck/1_first_session_luck` (`luck/first_session.py`) |
 | `metadata_covariates/` | mouse metadata as covariates of training (`covariates.py`: Alyx weighings / water / restrictions, video lick & whisk around feedback): age vs behaviour and learning speed; `thirst/`: day-1 thirst & sex vs trials, weight across training and within-mouse thirst effects, licking / whisking vs thirst (habituation → proficient), thirst vs task variables (choice bias, elongation, RT, lapses) | `1_age`; `thirst/1_day1_thirst_sex_vs_trials`, `2_thirst_over_training`, `3_licking_whisking`, `4_thirst_and_task_variables` |
+| `archive/representation_learning_v0/` | (frozen, Oct–Nov 2026, original 102-mouse cohort, 30 Hz wheel) epoch structure / selective stillness and the time-since-feedback clock (`2`, `epoch_structure.py`), per-session choice model and stimulus-use onset (`3`, `choice_strategy.py`), day 1–2 predictors of that onset incl. RT-by-contrast (`4`, `onset_predictors.py`), dataset inventory (`dataset_overview`). Choice model superseded by `perseveration_and_bias/bias.py` and `glmhmm/`, timing by `timings/` and `wheel_segmentation/8`, cohort by `learning_cohort/` | `2_epoch_structure_wheel`, `3_choice_strategy`, `4_onset_predictors`, `dataset_overview` |
 | `archive/learning_prediction_v1/` | (frozen, inputs moved / renamed so they no longer run) earlier syllable-based learning-speed prediction (CPM-style, PLS, quartile decoder, 2025–Feb 2026) and the 2023 learning-overview notebooks; superseded by `syllables/`, `speed_prediction/`, `learning_cohort/` | — |
 
 Elsewhere (paper-individuality/):

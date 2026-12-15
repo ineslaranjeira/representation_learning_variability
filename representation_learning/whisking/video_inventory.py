@@ -403,7 +403,7 @@ def alignment(r):
 
 
 def mouse_labs():
-    """Lab per mouse, as dataset_overview.ipynb: most common rig lab over the QC-sheet rows."""
+    """Lab per mouse, as archive/representation_learning_v0/dataset_overview.ipynb: most common rig lab over the QC-sheet rows."""
     sys.path.insert(0, str(REPO / 'paper-individuality' / 'learning_individuality'))
     import session_filters as sf
     sheet = sf.load_session_table()[['mouse_name', 'rig_name']].dropna()

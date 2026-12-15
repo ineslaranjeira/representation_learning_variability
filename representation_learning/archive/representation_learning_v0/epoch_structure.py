@@ -31,7 +31,7 @@ import numpy as np
 import pandas as pd
 
 HERE = pathlib.Path(__file__).resolve().parent
-REPO = HERE.parent
+REPO = HERE.parents[2]
 PI = REPO / 'paper-individuality'
 TRIALS_DIR = PI / 'data' / 'training' / 'training_data'
 DM_DIR = PI / 'data' / 'training' / 'training_design_matrices'

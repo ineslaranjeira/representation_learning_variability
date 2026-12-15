@@ -102,7 +102,7 @@ def learning_speed():
 
 
 def mouse_lab():
-    """Lab per mouse from the QC sheet's rig names (as representation_learning/dataset_overview)."""
+    """Lab per mouse from the QC sheet's rig names (as representation_learning/archive/representation_learning_v0/dataset_overview)."""
     import session_filters as sf
     sheet = sf.load_session_table()[['mouse_name', 'rig_name']].dropna()
     sheet['lab'] = sheet.rig_name.str.extract(r'_iblrig_(.+?)_(?:ephys|behavior)')[0].replace({'angelaki': 'angelakilab'})

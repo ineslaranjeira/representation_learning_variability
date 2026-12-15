@@ -1,7 +1,7 @@
 """
 Wheel states over learning -- shared code for the notebooks in this folder.
 
-Input: the 200 Hz wheel design matrices built by ../wheel_design_matrices.py
+Input: the 200 Hz wheel design matrices built by ../wheel_design_matrices.py (wheel_segmentation/)
 (paper-individuality/data/training/training_wheel_200Hz/, one per training session).
 
 Features, per 5 ms sample: log Morlet-wavelet amplitude of wheel velocity in FREQS bands.
