@@ -1,0 +1,3 @@
+[submodule "representation_learning/glmhmm/dynamic_glmhmm"]
+	path = representation_learning/glmhmm/dynamic_glmhmm
+	url = https://github.com/lenca56/dynamic_glmhmm.git
