@@ -53,7 +53,15 @@ WHEEL_VAR = 'wheel'
 #   'wavelet'   3.3's wheel wavelet clusters (VAR = 'wheel'), in the STATE_SPACE folder (the original wheel digit)
 #   'movement'  3.4's wheel MOVEMENT clusters (wheel_movement_clusters.py): 0 = still, 1.. = the movement's
 #               cluster / group, in <dataset root>/wheel_movement_states/ (one state space: K_WHEEL picks the set)
-WHEEL_SEGMENTATIONS = {'wavelet': None, 'movement': 'wheel_movement_states/'}
+#   'movement2count'  the paper's wheel movement types (2-count detector, K = 10 GMM fitted on all 332 sessions;
+#               segmentation/wheel/wheel_k_selection_2count.py + write_wheel_states_2count.py): 0 = still, K_WHEEL = 11
+#               (10 types) or 21 (10 types x first-half direction: 1 + 2 * type + CCW), in
+#               <dataset root>/wheel_movement_states_2count/ (also K = 6: K_WHEEL 7 / 13, write_wheel_states_k6.py)
+#   'movement2count_signed'  K = 6 GMM on SIGNED shapes x whole-movement direction (K_WHEEL 13), as the old wheel13;
+#               <dataset root>/wheel_movement_states_2count_signed/
+WHEEL_SEGMENTATIONS = {'wavelet': None, 'movement': 'wheel_movement_states/',
+                       'movement2count': 'wheel_movement_states_2count/',
+                       'movement2count_signed': 'wheel_movement_states_2count_signed/'}
 # how the wheel enters the syllables:
 #   'joint'     a LAST digit of the identifiable state, so binned inside the packed code (the original)
 #   'separate'  its own column: states files get 'wheel_states', syllable files 'wheel_binned_sequence'
@@ -116,7 +124,8 @@ def default_lick(dataset):
 def _wheel_tag(wheel_segmentation, wheel_binning):
     """'+wheel' for the original wheel digit; the movement clusters / separate binning are marked so
     their outputs never share a name with it."""
-    return ('+wheel' + ('mov' if wheel_segmentation == 'movement' else '')
+    return ('+wheel' + {'movement': 'mov', 'movement2count': 'mov2c',
+                                         'movement2count_signed': 'mov2cs'}.get(wheel_segmentation, '')
             + ('-sep' if wheel_binning == 'separate' else ''))
 
 
@@ -159,8 +168,8 @@ def resolve(dataset, movement, state_space, lick_hmm='auto', k=8, wheel=False, k
         segs['wheel'] = (WHEEL_VAR, int(k_wheel))
     dirs = {}
     for seg, (var, kk) in segs.items():
-        if seg == 'wheel' and wheel_segmentation == 'movement':
-            d = (states_root or ds['root']) + WHEEL_SEGMENTATIONS['movement']
+        if seg == 'wheel' and wheel_segmentation in ('movement', 'movement2count', 'movement2count_signed'):
+            d = (states_root or ds['root']) + WHEEL_SEGMENTATIONS[wheel_segmentation]
         else:
             d = _states_dir(states_root or ds['root'], var, state_space)
         if kk not in _ks(d):
@@ -168,7 +177,7 @@ def resolve(dataset, movement, state_space, lick_hmm='auto', k=8, wheel=False, k
             raise FileNotFoundError(f'no {var} states with k = {kk} for ({dataset}, {state_space}) in {d}; '
                                     + (f'that folder has k = {have}' if have else 'that folder does not exist')
                                     + (' (run 3.4 first: wheel_movement_clusters.write_states)'
-                                       if seg == 'wheel' and wheel_segmentation == 'movement'
+                                       if seg == 'wheel' and wheel_segmentation in ('movement', 'movement2count', 'movement2count_signed')
                                        else ' (run 3.3 with this VAR / K first)\navailable:\n' + available().to_string()))
         dirs[seg] = d
     if lick_hmm == 'auto':
